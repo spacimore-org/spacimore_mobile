@@ -18,6 +18,7 @@ class AuthPage extends StatelessWidget {
       ),
     );
   }
+  
 }
 
 class AuthHeader extends StatelessWidget {
