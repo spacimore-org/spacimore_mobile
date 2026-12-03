@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_colors.dart';
 
 class AuthPage extends StatelessWidget {
-  const AuthPage({required this.child});
+  const AuthPage({required this.child, super.key});
 
   final Widget child;
 
@@ -18,11 +18,10 @@ class AuthPage extends StatelessWidget {
       ),
     );
   }
-  
 }
 
 class AuthHeader extends StatelessWidget {
-  const AuthHeader({required this.onBack});
+  const AuthHeader({required this.onBack, super.key});
 
   final VoidCallback onBack;
 
@@ -58,7 +57,7 @@ class AuthHeader extends StatelessWidget {
 }
 
 class SpacimoreBrand extends StatelessWidget {
-  const SpacimoreBrand();
+  const SpacimoreBrand({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +81,7 @@ class ScreenHeading extends StatelessWidget {
     required this.title,
     required this.subtitle,
     this.centered = true,
+    super.key,
   });
 
   final String title;
@@ -144,6 +144,7 @@ class AppFormField extends StatelessWidget {
     this.validator,
     this.suffix,
     this.onChanged,
+    super.key,
   });
 
   final TextEditingController controller;
@@ -210,6 +211,7 @@ class PrimaryButton extends StatelessWidget {
     required this.onPressed,
     this.backgroundColor = AppColors.purple,
     this.foregroundColor = Colors.white,
+    super.key,
   });
 
   final String label;
@@ -239,7 +241,11 @@ class PrimaryButton extends StatelessWidget {
 }
 
 class SecondaryButton extends StatelessWidget {
-  const SecondaryButton({required this.label, required this.onPressed});
+  const SecondaryButton({
+    required this.label,
+    required this.onPressed,
+    super.key,
+  });
 
   final String label;
   final VoidCallback onPressed;
@@ -267,7 +273,7 @@ class SecondaryButton extends StatelessWidget {
 }
 
 class SocialButton extends StatelessWidget {
-  const SocialButton({required this.label, required this.icon});
+  const SocialButton({required this.label, required this.icon, super.key});
 
   final String label;
   final Widget icon;
@@ -279,11 +285,11 @@ class SocialButton extends StatelessWidget {
           showAppNotice(context, 'Social sign in is not connected yet.'),
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.black,
-        minimumSize: const Size(0, 52),
+        minimumSize: const Size(double.infinity, 70.2),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         side: const BorderSide(color: Color(0xFFBDBDBD)),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(fontSize: 16.2, fontWeight: FontWeight.w700),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -300,7 +306,7 @@ class SocialButton extends StatelessWidget {
 }
 
 class OrDivider extends StatelessWidget {
-  const OrDivider({this.label = 'or continue with'});
+  const OrDivider({this.label = 'or continue with', super.key});
 
   final String label;
 
@@ -324,6 +330,7 @@ class InlineLink extends StatelessWidget {
     required this.prefix,
     required this.label,
     required this.onTap,
+    super.key,
   });
 
   final String prefix;

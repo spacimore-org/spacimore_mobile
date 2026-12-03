@@ -1,5 +1,4 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
@@ -256,8 +255,8 @@ class _CreateAccountDetailsScreenState
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? CupertinoIcons.eye_slash
-                          : CupertinoIcons.eye,
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       color: AppColors.purple,
                     ),
                   ),

@@ -1,5 +1,4 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/marketplace_login_type.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -187,8 +186,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? CupertinoIcons.eye_slash
-                          : CupertinoIcons.eye,
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       color: AppColors.purple,
                     ),
                   ),
@@ -229,8 +228,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                         setState(() => _obscureConfirm = !_obscureConfirm),
                     icon: Icon(
                       _obscureConfirm
-                          ? CupertinoIcons.eye_slash
-                          : CupertinoIcons.eye,
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       color: AppColors.purple,
                     ),
                   ),

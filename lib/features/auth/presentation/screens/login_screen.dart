@@ -1,5 +1,4 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/marketplace_login_type.dart';
 import 'create_account_screen.dart';
@@ -77,12 +76,12 @@ class _LoginScreenState extends State<LoginScreen> {
           Center(
             child: Image.asset(
               'assets/images/marketplace-logo.png',
-              width: 218,
-              height: 158,
+              width: 131,
+              height: 95,
               fit: BoxFit.contain,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 20),
           ScreenHeading(
             title: 'Welcome Back',
             subtitle: isCustomer
@@ -117,14 +116,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   hint: 'Enter your password',
                   icon: Icons.lock_outline,
                   obscureText: _obscurePassword,
-                  validator: (value) => requiredFieldValidator(value, 'Enter your password'),
+                  validator: (value) =>
+                      requiredFieldValidator(value, 'Enter your password'),
                   suffix: IconButton(
                     onPressed: () =>
                         setState(() => _obscurePassword = !_obscurePassword),
                     icon: Icon(
                       _obscurePassword
-                          ? CupertinoIcons.eye_slash
-                          : CupertinoIcons.eye,
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
                       color: AppColors.purple,
                     ),
                   ),
@@ -167,26 +167,18 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 22),
           const OrDivider(),
           const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: SocialButton(
-                  label: 'Continue with Google',
-                  icon: Image.asset(
-                    'assets/images/social-google.png',
-                    width: 23,
-                    height: 23,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SocialButton(
-                  label: 'Continue with Apple',
-                  icon: const Icon(Icons.phone_iphone, size: 22),
-                ),
-              ),
-            ],
+          SocialButton(
+            label: 'Continue with Google',
+            icon: Image.asset(
+              'assets/images/social-google.png',
+              width: 31.05,
+              height: 31.05,
+            ),
+          ),
+          const SizedBox(height: 12),
+          const SocialButton(
+            label: 'Continue with Apple',
+            icon: Icon(Icons.apple, size: 29.7),
           ),
           const SizedBox(height: 20),
           InlineLink(
@@ -220,25 +212,59 @@ class _LoginTypeSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 54,
-      padding: const EdgeInsets.all(4),
+      height: 66,
+      padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: AppColors.palePurple,
-        borderRadius: BorderRadius.circular(28),
+        color: const Color(0xFFF4EEFF),
+        borderRadius: BorderRadius.circular(34),
+        border: Border.all(color: AppColors.purple.withValues(alpha: 0.12)),
       ),
-      child: Row(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          _LoginTypeTab(
-            label: 'Vendor Login',
-            icon: Icons.storefront_outlined,
-            selected: type == MarketplaceLoginType.vendor,
-            onTap: () => onChanged(MarketplaceLoginType.vendor),
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeInOutCubic,
+            alignment: type == MarketplaceLoginType.vendor
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF9A69FF), Color(0xFF7845EC)],
+                  ),
+                  borderRadius: BorderRadius.circular(28),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.purple.withValues(alpha: 0.28),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-          _LoginTypeTab(
-            label: 'Customer Login',
-            icon: Icons.person_outline,
-            selected: type == MarketplaceLoginType.customer,
-            onTap: () => onChanged(MarketplaceLoginType.customer),
+          Row(
+            children: [
+              _LoginTypeTab(
+                label: 'Vendor Login',
+                icon: Icons.storefront_outlined,
+                selected: type == MarketplaceLoginType.vendor,
+                onTap: () => onChanged(MarketplaceLoginType.vendor),
+              ),
+              _LoginTypeTab(
+                label: 'Customer Login',
+                icon: Icons.person_outline,
+                selected: type == MarketplaceLoginType.customer,
+                onTap: () => onChanged(MarketplaceLoginType.customer),
+              ),
+            ],
           ),
         ],
       ),
@@ -262,32 +288,40 @@ class _LoginTypeTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Material(
-        color: selected ? AppColors.purple : Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 22, color: selected ? Colors.white : AppColors.purple),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: selected ? Colors.white : AppColors.purple,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(28),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(28),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 21,
+                    color: selected ? Colors.white : AppColors.purple,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: selected ? Colors.white : AppColors.purple,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
