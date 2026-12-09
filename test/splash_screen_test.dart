@@ -14,7 +14,7 @@ Finder imageTransition(String name, Type type) =>
     find.ancestor(of: imageAsset(name), matching: find.byType(type)).first;
 
 void main() {
-  testWidgets('logo pops and wordmark slides in before onboarding', (
+  testWidgets('logo pops and wordmark slides in before welcome', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: SplashScreen()));
@@ -41,8 +41,32 @@ void main() {
 
     await tester.pump(const Duration(milliseconds: 700));
     await tester.pumpAndSettle();
-    expect(find.byType(OnboardingFlow), findsOneWidget);
+    expect(find.byType(OnboardingWelcomeScreen), findsOneWidget);
     expect(find.byType(SplashScreen), findsNothing);
+  });
+
+  testWidgets('welcome continues to the first feature onboarding page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: OnboardingWelcomeScreen()),
+    );
+
+    expect(find.text('Welcome to SpaciMore'), findsOneWidget);
+    expect(find.byType(OnboardingFlow), findsNothing);
+    expect(
+      tester
+          .getSize(find.widgetWithText(FilledButton, 'Continue'))
+          .height,
+      80,
+    );
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingFlow), findsOneWidget);
+    expect(find.text('Buy Products,\nSell Goods'), findsOneWidget);
+    expect(find.text('Welcome to SpaciMore'), findsNothing);
   });
 
   testWidgets('reduced motion displays the completed splash immediately', (

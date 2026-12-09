@@ -3,6 +3,37 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/screens/welcome_screen.dart';
 
+class OnboardingWelcomeScreen extends StatelessWidget {
+  const OnboardingWelcomeScreen({super.key});
+
+  static const _page = _OnboardingPageData(
+    illustration: 'hero-welcome.png',
+    title: 'Welcome to SpaciMore',
+    description:
+        'Discover a seamless way to buy, sell and access services - all in one place',
+    hasSkip: false,
+    illustrationTop: 0.147,
+    illustrationWidth: 0.832,
+    titleTop: 0.498,
+    continueHeight: 80,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.onboardingPurple,
+      body: _OnboardingScreen(
+        page: _page,
+        onContinue: () {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => const OnboardingFlow()),
+          );
+        },
+      ),
+    );
+  }
+}
+
 class OnboardingFlow extends StatefulWidget {
   const OnboardingFlow({super.key});
 
@@ -12,16 +43,6 @@ class OnboardingFlow extends StatefulWidget {
 
 class _OnboardingFlowState extends State<OnboardingFlow> {
   static const _pages = <_OnboardingPageData>[
-    _OnboardingPageData(
-      illustration: 'hero-welcome.png',
-      title: 'Welcome to SpaciMore',
-      description:
-          'Discover a seamless way to buy, sell and access services - all in one place',
-      hasSkip: false,
-      illustrationTop: 0.147,
-      illustrationWidth: 0.832,
-      titleTop: 0.498,
-    ),
     _OnboardingPageData(
       illustration: 'hero-products.png',
       title: 'Buy Products,\nSell Goods',
@@ -133,6 +154,7 @@ class _OnboardingPageData {
     required this.description,
     this.hasSkip = true,
     this.continueTop = 0.751,
+    this.continueHeight,
     required this.illustrationTop,
     required this.illustrationWidth,
     required this.titleTop,
@@ -143,6 +165,7 @@ class _OnboardingPageData {
   final String description;
   final bool hasSkip;
   final double continueTop;
+  final double? continueHeight;
   final double illustrationTop;
   final double illustrationWidth;
   final double titleTop;
@@ -152,12 +175,12 @@ class _OnboardingScreen extends StatelessWidget {
   const _OnboardingScreen({
     required this.page,
     required this.onContinue,
-    required this.onSkip,
+    this.onSkip,
   });
 
   final _OnboardingPageData page;
   final VoidCallback onContinue;
-  final VoidCallback onSkip;
+  final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +235,7 @@ class _OnboardingScreen extends StatelessWidget {
               left: width * 0.056,
               right: width * 0.056,
               top: height * page.continueTop,
-              height: height * 0.06,
+              height: page.continueHeight ?? height * 0.06,
               child: SizedBox.expand(
                 child: FilledButton(
                   onPressed: onContinue,
@@ -231,7 +254,7 @@ class _OnboardingScreen extends StatelessWidget {
                 ),
               ),
             ),
-            if (page.hasSkip)
+            if (page.hasSkip && onSkip != null)
               Positioned(
                 left: width * 0.25,
                 right: width * 0.25,

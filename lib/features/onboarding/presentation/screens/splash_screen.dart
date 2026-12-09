@@ -48,10 +48,12 @@ class _SplashScreenState extends State<SplashScreen>
     ).animate(wordmarkCurve);
     _wordmarkOpacity = wordmarkCurve;
     _controller.forward();
-    _timer = Timer(const Duration(milliseconds: 1800), () {
+    _timer = Timer(const Duration(milliseconds: 1400), () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const OnboardingFlow()),
+        MaterialPageRoute<void>(
+          builder: (_) => const OnboardingWelcomeScreen(),
+        ),
       );
     });
   }
