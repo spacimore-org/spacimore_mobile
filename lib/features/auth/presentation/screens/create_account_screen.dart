@@ -2,12 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
+import 'cr_screen1.dart';
+import 'marketplace_selection_screen.dart';
 
-class CreateAccountRoleScreen extends StatelessWidget {
+class CreateAccountRoleScreen extends StatefulWidget {
   const CreateAccountRoleScreen({required this.onLogin, super.key});
 
   final VoidCallback onLogin;
 
+  @override
+  State<CreateAccountRoleScreen> createState() =>
+      _CreateAccountRoleScreenState();
+}
+
+class _CreateAccountRoleScreenState extends State<CreateAccountRoleScreen>
+    with SingleTickerProviderStateMixin {
   static const _roles = <_AccountRole>[
     _AccountRole(
       title: 'Marketplace',
@@ -38,21 +47,54 @@ class CreateAccountRoleScreen extends StatelessWidget {
     ),
   ];
 
+  late final AnimationController _controller;
+  late final List<Animation<double>> _cardAnimations;
+  static const _cardDuration = Duration(milliseconds: 333);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: _cardDuration * _roles.length,
+    );
+    _cardAnimations = List.generate(_roles.length, (index) {
+      final start = index / _roles.length;
+      return CurvedAnimation(
+        parent: _controller,
+        curve: Interval(
+          start,
+          (index + 1) / _roles.length,
+          curve: Curves.easeOutCubic,
+        ),
+      );
+    });
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+
     return AuthPage(
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
         children: [
           AuthHeader(onBack: () => Navigator.of(context).pop()),
-          const SizedBox(height: 30),
+          const SizedBox(height: 50),
           const Text(
             'How would you like to join?',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.purple,
-              fontSize: 25,
-              fontWeight: FontWeight.w700,
+              fontSize: 32,
+              fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 8),
@@ -62,15 +104,66 @@ class CreateAccountRoleScreen extends StatelessWidget {
             style: TextStyle(fontSize: 18),
           ),
           const SizedBox(height: 34),
-          for (final role in _roles) ...[
-            _RoleCard(
-              role: role,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => CreateAccountDetailsScreen(
-                    role: role.title,
-                    onLogin: onLogin,
-                  ),
+          for (var index = 0; index < _roles.length; index++) ...[
+            FadeTransition(
+              opacity: reduceMotion
+                  ? const AlwaysStoppedAnimation(1.0)
+                  : _cardAnimations[index],
+              child: SlideTransition(
+                position: reduceMotion
+                    ? const AlwaysStoppedAnimation(Offset.zero)
+                    : Tween<Offset>(
+                        begin: Offset(index.isEven ? 1 : -1, 0),
+                        end: Offset.zero,
+                      ).animate(_cardAnimations[index]),
+                child: _RoleCard(
+                  role: _roles[index],
+                  onTap: () {
+                    if (_roles[index].title == 'Marketplace') {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => MarketplaceSelectionScreen(
+                            onBack: () => Navigator.of(context).pop(),
+                            onSelect: (accountType) {
+                              if (accountType == 'customer') {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CrScreen1(
+                                      onBack: () => Navigator.of(context).pop(),
+                                      onContinue: () {
+                                        showAppNotice(
+                                          context,
+                                          'Personal information saved.',
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CreateAccountDetailsScreen(
+                                      role: 'Marketplace vendor',
+                                      onLogin: widget.onLogin,
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                        ),
+                      );
+                    } else {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => CreateAccountDetailsScreen(
+                            role: _roles[index].title,
+                            onLogin: widget.onLogin,
+                          ),
+                        ),
+                      );
+                    }
+                  },
                 ),
               ),
             ),
@@ -221,7 +314,8 @@ class _CreateAccountDetailsScreenState
                   label: 'Full Name',
                   hint: 'Enter your full name',
                   icon: Icons.person_outline,
-                  validator: (value) => requiredFieldValidator(value, 'Enter your name'),
+                  validator: (value) =>
+                      requiredFieldValidator(value, 'Enter your name'),
                 ),
                 const SizedBox(height: 18),
                 AppFormField(

@@ -2,6 +2,22 @@
 
 Flutter application for the SpaciMore marketplace.
 
+## App icon
+
+The Android and iOS launcher icons are generated from
+`assets/images/app_icon.png`. After updating that image, regenerate the icons:
+
+```shell
+dart run flutter_launcher_icons
+```
+
+The icon generator may incorrectly change
+`ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS` to `AppIcon` in
+`ios/Runner.xcodeproj/project.pbxproj`. If it does, change those values back to
+`YES`.
+
+Rebuild and reinstall the app to see launcher icon or app name changes.
+
 ## Project structure
 
 - `lib/main.dart` initializes the app and platform UI.

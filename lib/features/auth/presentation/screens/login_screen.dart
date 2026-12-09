@@ -253,13 +253,13 @@ class _LoginTypeSwitch extends StatelessWidget {
           Row(
             children: [
               _LoginTypeTab(
-                label: 'Vendor Login',
+                label: 'Vendor',
                 icon: Icons.storefront_outlined,
                 selected: type == MarketplaceLoginType.vendor,
                 onTap: () => onChanged(MarketplaceLoginType.vendor),
               ),
               _LoginTypeTab(
-                label: 'Customer Login',
+                label: 'Customer',
                 icon: Icons.person_outline,
                 selected: type == MarketplaceLoginType.customer,
                 onTap: () => onChanged(MarketplaceLoginType.customer),

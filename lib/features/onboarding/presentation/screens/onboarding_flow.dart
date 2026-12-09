@@ -212,7 +212,7 @@ class _OnboardingScreen extends StatelessWidget {
               left: width * 0.056,
               right: width * 0.056,
               top: height * page.continueTop,
-              height: height * 0.074,
+              height: height * 0.06,
               child: SizedBox.expand(
                 child: FilledButton(
                   onPressed: onContinue,
