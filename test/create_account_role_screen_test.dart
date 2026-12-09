@@ -112,10 +112,13 @@ void main() {
 
         await tester.tap(find.text('Register as a vendor'));
         await tester.pumpAndSettle();
-        expect(
-          find.text('Create your Marketplace vendor account to get started'),
-          findsOneWidget,
-        );
+        expect(find.text('Vendor Category'), findsOneWidget);
+        await tester.tap(find.text('Individual Vendor'));
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome Vendor!'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(find.text('Vendor Category'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
       } else {

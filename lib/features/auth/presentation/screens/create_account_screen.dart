@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 import 'customer_registration_flow.dart';
+import 'individual_vendor_registration_flow.dart';
 import 'marketplace_selection_screen.dart';
+import 'vs_screen.dart';
 
 class CreateAccountRoleScreen extends StatefulWidget {
   const CreateAccountRoleScreen({required this.onLogin, super.key});
@@ -137,9 +139,15 @@ class _CreateAccountRoleScreenState extends State<CreateAccountRoleScreen>
                               } else {
                                 Navigator.of(context).push(
                                   MaterialPageRoute<void>(
-                                    builder: (_) => CreateAccountDetailsScreen(
-                                      role: 'Marketplace vendor',
-                                      onLogin: widget.onLogin,
+                                    builder: (_) => VsScreen(
+                                      onBack: () => Navigator.of(context).pop(),
+                                      onSelectIndividual: () =>
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  const IndividualVendorRegistrationFlow(),
+                                            ),
+                                          ),
                                     ),
                                   ),
                                 );
