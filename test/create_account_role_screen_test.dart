@@ -103,6 +103,10 @@ void main() {
         expect(find.text('First Name *'), findsOneWidget);
         expect(find.text('Last Name *'), findsOneWidget);
         expect(find.text('Continue'), findsOneWidget);
+        expect(
+          tester.getSize(find.widgetWithText(FilledButton, 'Continue')).height,
+          50,
+        );
         await tester.pageBack();
         await tester.pumpAndSettle();
 
@@ -123,6 +127,37 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('all five role cards fit without scrolling', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            disableAnimations: true,
+            padding: EdgeInsets.only(top: 24, bottom: 24),
+          ),
+          child: CreateAccountRoleScreen(onLogin: () {}),
+        ),
+      ),
+    );
+
+    final scrollable = tester.state<ScrollableState>(
+      find.byType(Scrollable).first,
+    );
+    for (final role in roles) {
+      expect(find.text(role), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(ValueKey('role-card-$role'))).height,
+        closeTo(101, 0.1),
+      );
+    }
+    expect(scrollable.position.maxScrollExtent, 0);
   });
 
   testWidgets('reduced motion shows cards immediately and disposal is safe', (

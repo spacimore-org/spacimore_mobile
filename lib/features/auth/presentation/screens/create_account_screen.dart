@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
-import 'cr_screen1.dart';
+import 'customer_registration_flow.dart';
 import 'marketplace_selection_screen.dart';
 
 class CreateAccountRoleScreen extends StatefulWidget {
@@ -84,26 +84,28 @@ class _CreateAccountRoleScreenState extends State<CreateAccountRoleScreen>
 
     return AuthPage(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
         children: [
           AuthHeader(onBack: () => Navigator.of(context).pop()),
-          const SizedBox(height: 50),
+          const SizedBox(height: 12),
           const Text(
             'How would you like to join?',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.purple,
-              fontSize: 32,
+              fontSize: 28,
               fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           const Text(
             'Choose your role to get started',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 18),
           ),
-          const SizedBox(height: 34),
+          const SizedBox(height: 8),
           for (var index = 0; index < _roles.length; index++) ...[
             FadeTransition(
               opacity: reduceMotion
@@ -128,15 +130,8 @@ class _CreateAccountRoleScreenState extends State<CreateAccountRoleScreen>
                               if (accountType == 'customer') {
                                 Navigator.of(context).push(
                                   MaterialPageRoute<void>(
-                                    builder: (_) => CrScreen1(
-                                      onBack: () => Navigator.of(context).pop(),
-                                      onContinue: () {
-                                        showAppNotice(
-                                          context,
-                                          'Personal information saved.',
-                                        );
-                                      },
-                                    ),
+                                    builder: (_) =>
+                                        const CustomerRegistrationFlow(),
                                   ),
                                 );
                               } else {
@@ -167,7 +162,7 @@ class _CreateAccountRoleScreenState extends State<CreateAccountRoleScreen>
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            if (index < _roles.length - 1) const SizedBox(height: 6),
           ],
         ],
       ),
@@ -184,14 +179,15 @@ class _RoleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
+      key: ValueKey('role-card-${role.title}'),
       color: Colors.white,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 112),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          constraints: const BoxConstraints(minHeight: 101),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           decoration: BoxDecoration(
             border: Border.all(color: const Color(0xFFD8D8D8)),
             borderRadius: BorderRadius.circular(14),
@@ -215,6 +211,8 @@ class _RoleCard extends StatelessWidget {
                   children: [
                     Text(
                       role.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.purple,
                         fontSize: 21,
@@ -224,6 +222,8 @@ class _RoleCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       role.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.muted,
                         fontSize: 15,

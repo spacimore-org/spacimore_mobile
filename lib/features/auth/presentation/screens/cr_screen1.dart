@@ -2,12 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
+import '../models/customer_registration_data.dart';
+import 'customer_registration_components.dart';
 
 class CrScreen1 extends StatefulWidget {
-  const CrScreen1({required this.onBack, required this.onContinue, super.key});
+  const CrScreen1({
+    required this.data,
+    required this.onBack,
+    required this.onContinue,
+    super.key,
+  });
 
+  final CustomerRegistrationData data;
   final VoidCallback onBack;
-  final VoidCallback onContinue;
+  final ValueChanged<CustomerRegistrationData> onContinue;
 
   @override
   State<CrScreen1> createState() => _CrScreen1State();
@@ -15,258 +23,245 @@ class CrScreen1 extends StatefulWidget {
 
 class _CrScreen1State extends State<CrScreen1> {
   final _formKey = GlobalKey<FormState>();
-  final _firstNameController = TextEditingController();
-  final _lastNameController = TextEditingController();
+  late final TextEditingController _firstNameController;
+  late final TextEditingController _lastNameController;
+  late final TextEditingController _dateOfBirthController;
+  String _gender = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _firstNameController = TextEditingController(text: widget.data.firstName);
+    _lastNameController = TextEditingController(text: widget.data.lastName);
+    _dateOfBirthController = TextEditingController(
+      text: _formatDate(widget.data.dateOfBirth),
+    );
+    _gender = widget.data.gender;
+  }
 
   @override
   void dispose() {
     _firstNameController.dispose();
     _lastNameController.dispose();
+    _dateOfBirthController.dispose();
     super.dispose();
   }
 
+  String _formatDate(String value) {
+    final date = DateTime.tryParse(value);
+    if (date == null) return '';
+    return '${date.month.toString().padLeft(2, '0')}/'
+        '${date.day.toString().padLeft(2, '0')}/'
+        '${date.year}';
+  }
+
+  Future<void> _selectDate() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate:
+          DateTime.tryParse(widget.data.dateOfBirth) ??
+          DateTime(now.year - 18, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now,
+    );
+    if (date == null) return;
+    _dateOfBirthController.text =
+        '${date.month.toString().padLeft(2, '0')}/'
+        '${date.day.toString().padLeft(2, '0')}/'
+        '${date.year}';
+  }
+
   void _continue() {
-    if (_formKey.currentState!.validate()) {
-      widget.onContinue();
-    }
+    if (!_formKey.currentState!.validate()) return;
+
+    final date = _dateOfBirthController.text;
+    final dateParts = date.split('/');
+    final storedDate = dateParts.length == 3
+        ? '${dateParts[2]}-${dateParts[0]}-${dateParts[1]}'
+        : '';
+    widget.onContinue(
+      widget.data.copyWith(
+        firstName: _firstNameController.text.trim(),
+        lastName: _lastNameController.text.trim(),
+        dateOfBirth: storedDate,
+        gender: _gender,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return AuthPage(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        children: [
-          SizedBox(
-            height: 56,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Image.asset(
-                  'assets/images/marketplace-logo.png',
-                  width: 215,
-                  height: 69,
-                  fit: BoxFit.contain,
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: const BoxDecoration(
-                      color: AppColors.palePurple,
-                      shape: BoxShape.circle,
-                    ),
-                    child: IconButton(
-                      onPressed: widget.onBack,
-                      tooltip: 'Back',
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new,
-                        color: AppColors.purple,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          const _ProgressIndicator(),
-          const SizedBox(height: 20),
-          const Text.rich(
-            TextSpan(
-              style: TextStyle(
-                color: Colors.black,
-                fontSize: 32,
-                fontWeight: FontWeight.w800,
-                height: 1.1,
+    return CustomerRegistrationPage(
+      step: 0,
+      onBack: widget.onBack,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            const Expanded(
+              child: RegistrationStepHeading(
+                title: 'Create ',
+                accentText: 'Your Account',
+                subtitle:
+                    "Let's get started, tell us a little bit about yourself",
               ),
-              children: [
-                TextSpan(text: 'Create '),
-                TextSpan(
-                  text: 'Your Account',
-                  style: TextStyle(color: AppColors.onboardingPurple),
+            ),
+            const SizedBox(width: 8),
+            _ProfilePhotoPlaceholder(
+              onTap: () => showAppNotice(
+                context,
+                'Photo upload will be available when storage is connected.',
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              RegistrationInput(
+                controller: _firstNameController,
+                label: 'First Name *',
+                hint: '',
+                validator: (value) =>
+                    requiredFieldValidator(value, 'Enter your first name'),
+              ),
+              const SizedBox(height: 14),
+              RegistrationInput(
+                controller: _lastNameController,
+                label: 'Last Name *',
+                hint: '',
+                validator: (value) =>
+                    requiredFieldValidator(value, 'Enter your last name'),
+              ),
+              const SizedBox(height: 14),
+              RegistrationInput(
+                controller: _dateOfBirthController,
+                label: 'Date of Birth (optional)',
+                hint: 'mm/dd/yyyy',
+                readOnly: true,
+                onTap: _selectDate,
+                suffix: IconButton(
+                  onPressed: _selectDate,
+                  tooltip: 'Choose date of birth',
+                  icon: const Icon(Icons.calendar_today_outlined),
                 ),
-              ],
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            "Let's get started, tell us a little bit about\nyourself",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.muted,
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 22),
-          InkWell(
-            borderRadius: BorderRadius.circular(40),
-            onTap: () =>
-                showAppNotice(context, 'Photo upload is not connected yet.'),
-            child: Column(
-              children: [
-                SizedBox(
-                  width: 104,
-                  height: 104,
-                  child: Stack(
-                    children: [
-                      Container(
-                        width: 104,
-                        height: 104,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFF1EFFD),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.person,
-                          size: 70,
-                          color: AppColors.onboardingPurple,
-                        ),
-                      ),
-                      Positioned(
-                        right: 2,
-                        bottom: 2,
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: AppColors.onboardingPurple,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 3),
-                          ),
-                          child: const Icon(
-                            Icons.camera_alt,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                    ],
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: _gender.isEmpty ? null : _gender,
+                decoration: InputDecoration(
+                  labelText: 'Gender (optional)',
+                  hintText: 'Select gender',
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 15,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(13),
+                    borderSide: const BorderSide(color: Color(0xFFD0D0D0)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(13),
+                    borderSide: const BorderSide(color: Color(0xFFD0D0D0)),
                   ),
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Tap to upload Photo',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
-                const Text(
-                  'JPG, PNG (Max 2MB)',
-                  style: TextStyle(fontSize: 13, color: AppColors.muted),
-                ),
-              ],
-            ),
+                items: const [
+                  DropdownMenuItem(value: 'Female', child: Text('Female')),
+                  DropdownMenuItem(value: 'Male', child: Text('Male')),
+                  DropdownMenuItem(
+                    value: 'Prefer not to say',
+                    child: Text('Prefer not to say'),
+                  ),
+                ],
+                onChanged: (value) => setState(() => _gender = value ?? ''),
+              ),
+              const SizedBox(height: 22),
+              RegistrationContinueButton(
+                label: 'Continue',
+                onPressed: _continue,
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                AppFormField(
-                  controller: _firstNameController,
-                  label: 'First Name',
-                  hint: 'Enter your first name',
-                  icon: Icons.person_outline,
-                  validator: (value) =>
-                      requiredFieldValidator(value, 'Enter your first name'),
-                ),
-                const SizedBox(height: 18),
-                AppFormField(
-                  controller: _lastNameController,
-                  label: 'Last Name',
-                  hint: 'Enter your last name',
-                  icon: Icons.person_outline,
-                  validator: (value) =>
-                      requiredFieldValidator(value, 'Enter your last name'),
-                ),
-                const SizedBox(height: 28),
-                PrimaryButton(label: 'Continue', onPressed: _continue),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _ProgressIndicator extends StatelessWidget {
-  const _ProgressIndicator();
+class _ProfilePhotoPlaceholder extends StatelessWidget {
+  const _ProfilePhotoPlaceholder({required this.onTap});
+
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['Personal\nInfo', 'Contact\nInfo', 'Security', 'Complete'];
-
-    return Column(
-      children: [
-        Row(
+    return InkWell(
+      borderRadius: BorderRadius.circular(60),
+      onTap: onTap,
+      child: SizedBox(
+        width: 118,
+        child: Column(
           children: [
-            for (var index = 0; index < 4; index++) ...[
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: index == 0 ? AppColors.onboardingPurple : Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: index == 0
-                        ? AppColors.onboardingPurple
-                        : const Color(0xFFD2D2D2),
-                    width: 1.5,
+            SizedBox(
+              width: 74,
+              height: 74,
+              child: Stack(
+                children: [
+                  Container(
+                    width: 74,
+                    height: 74,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFE9E1FC),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.person_outline,
+                      size: 52,
+                      color: AppColors.onboardingPurple,
+                    ),
                   ),
-                ),
-                child: Text(
-                  '${index + 1}',
-                  style: TextStyle(
-                    color: index == 0 ? Colors.white : AppColors.muted,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: AppColors.onboardingPurple,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.camera_alt_outlined,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-              if (index < 3)
-                Expanded(
-                  child: Container(
-                    height: 2,
-                    color: index == 0
-                        ? AppColors.onboardingPurple
-                        : const Color(0xFF767676),
-                  ),
-                ),
-            ],
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Tap to upload Photo',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.muted,
+                fontSize: 13,
+                height: 1.2,
+              ),
+            ),
+            const Text(
+              'JPG, PNG (Max 2MB) • Optional',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted, fontSize: 10),
+            ),
           ],
         ),
-        const SizedBox(height: 10),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var index = 0; index < labels.length; index++)
-              Expanded(
-                child: Text(
-                  labels[index],
-                  textAlign: index == 0
-                      ? TextAlign.left
-                      : index == 3
-                      ? TextAlign.right
-                      : TextAlign.center,
-                  style: TextStyle(
-                    color: index == 0
-                        ? AppColors.onboardingPurple
-                        : AppColors.muted,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    height: 1.25,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 }

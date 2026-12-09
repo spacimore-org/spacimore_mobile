@@ -48,6 +48,11 @@ void main() {
   testWidgets('welcome continues to the first feature onboarding page', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       const MaterialApp(home: OnboardingWelcomeScreen()),
     );
@@ -58,7 +63,7 @@ void main() {
       tester
           .getSize(find.widgetWithText(FilledButton, 'Continue'))
           .height,
-      80,
+      50,
     );
 
     await tester.tap(find.text('Continue'));
@@ -67,6 +72,21 @@ void main() {
     expect(find.byType(OnboardingFlow), findsOneWidget);
     expect(find.text('Buy Products,\nSell Goods'), findsOneWidget);
     expect(find.text('Welcome to SpaciMore'), findsNothing);
+    expect(
+      tester
+          .getSize(find.widgetWithText(FilledButton, 'Continue'))
+          .height,
+      50,
+    );
+    final continueButton = tester.getRect(
+      find.widgetWithText(FilledButton, 'Continue'),
+    );
+    final skipButton = tester.getRect(find.widgetWithText(TextButton, 'Skip'));
+    final previousGap = 800 * 0.862 - (800 * 0.751 + 50);
+    expect(
+      skipButton.top - continueButton.bottom,
+      closeTo(previousGap / 2, 0.01),
+    );
   });
 
   testWidgets('reduced motion displays the completed splash immediately', (

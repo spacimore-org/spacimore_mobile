@@ -209,6 +209,7 @@ class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     required this.label,
     required this.onPressed,
+    this.height = 60,
     this.backgroundColor = AppColors.purple,
     this.foregroundColor = Colors.white,
     super.key,
@@ -216,6 +217,7 @@ class PrimaryButton extends StatelessWidget {
 
   final String label;
   final VoidCallback onPressed;
+  final double height;
   final Color backgroundColor;
   final Color foregroundColor;
 
@@ -223,7 +225,7 @@ class PrimaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 60,
+      height: height,
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(

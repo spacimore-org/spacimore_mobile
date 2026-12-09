@@ -15,7 +15,6 @@ class OnboardingWelcomeScreen extends StatelessWidget {
     illustrationTop: 0.147,
     illustrationWidth: 0.832,
     titleTop: 0.498,
-    continueHeight: 80,
   );
 
   @override
@@ -154,7 +153,6 @@ class _OnboardingPageData {
     required this.description,
     this.hasSkip = true,
     this.continueTop = 0.751,
-    this.continueHeight,
     required this.illustrationTop,
     required this.illustrationWidth,
     required this.titleTop,
@@ -165,7 +163,6 @@ class _OnboardingPageData {
   final String description;
   final bool hasSkip;
   final double continueTop;
-  final double? continueHeight;
   final double illustrationTop;
   final double illustrationWidth;
   final double titleTop;
@@ -188,6 +185,10 @@ class _OnboardingScreen extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
+        const continueButtonHeight = 50.0;
+        final continueBottom =
+            height * page.continueTop + continueButtonHeight;
+        final skipTop = (height * 0.862 + continueBottom) / 2;
 
         return Stack(
           fit: StackFit.expand,
@@ -235,7 +236,7 @@ class _OnboardingScreen extends StatelessWidget {
               left: width * 0.056,
               right: width * 0.056,
               top: height * page.continueTop,
-              height: page.continueHeight ?? height * 0.06,
+              height: continueButtonHeight,
               child: SizedBox.expand(
                 child: FilledButton(
                   onPressed: onContinue,
@@ -258,7 +259,7 @@ class _OnboardingScreen extends StatelessWidget {
               Positioned(
                 left: width * 0.25,
                 right: width * 0.25,
-                top: height * 0.862,
+                top: skipTop,
                 height: height * 0.06,
                 child: TextButton(
                   onPressed: onSkip,
