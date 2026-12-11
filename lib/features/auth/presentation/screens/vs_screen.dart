@@ -7,11 +7,13 @@ class VsScreen extends StatelessWidget {
   const VsScreen({
     required this.onBack,
     required this.onSelectIndividual,
+    required this.onSelectBusiness,
     super.key,
   });
 
   final VoidCallback onBack;
   final VoidCallback onSelectIndividual;
+  final VoidCallback onSelectBusiness;
 
   @override
   Widget build(BuildContext context) {
@@ -74,10 +76,7 @@ class VsScreen extends StatelessWidget {
           _VendorCategoryCard(
             title: 'Business Vendor',
             subtitle: 'I am a registered business\nand want to sell',
-            onTap: () => showAppNotice(
-              context,
-              'Business vendor registration is coming soon.',
-            ),
+            onTap: onSelectBusiness,
           ),
         ],
       ),

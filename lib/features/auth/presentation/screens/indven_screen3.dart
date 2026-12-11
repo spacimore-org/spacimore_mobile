@@ -109,7 +109,7 @@ class _IndvenScreen3State extends State<IndvenScreen3> {
   @override
   Widget build(BuildContext context) {
     return VendorRegistrationPage(
-      step: 2,
+      step: 3,
       onBack: widget.onBack,
       children: [
         const SizedBox(height: 58),

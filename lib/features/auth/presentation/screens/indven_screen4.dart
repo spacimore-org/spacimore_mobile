@@ -70,7 +70,7 @@ class _IndvenScreen4State extends State<IndvenScreen4> {
   @override
   Widget build(BuildContext context) {
     return VendorRegistrationPage(
-      step: 3,
+      step: 4,
       onBack: widget.onBack,
       children: [
         const VendorIllustration(

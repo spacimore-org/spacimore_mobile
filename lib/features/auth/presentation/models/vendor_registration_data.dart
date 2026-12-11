@@ -1,5 +1,9 @@
 class VendorRegistrationData {
   const VendorRegistrationData({
+    this.ownerName = '',
+    this.ownerDateOfBirth = '',
+    this.ownerGender = '',
+    this.ownerPhone = '',
     this.storeName = '',
     this.description = '',
     this.socialMedia = '',
@@ -14,6 +18,10 @@ class VendorRegistrationData {
     this.password = '',
   });
 
+  final String ownerName;
+  final String ownerDateOfBirth;
+  final String ownerGender;
+  final String ownerPhone;
   final String storeName;
   final String description;
   final String socialMedia;
@@ -28,6 +36,10 @@ class VendorRegistrationData {
   final String password;
 
   VendorRegistrationData copyWith({
+    String? ownerName,
+    String? ownerDateOfBirth,
+    String? ownerGender,
+    String? ownerPhone,
     String? storeName,
     String? description,
     String? socialMedia,
@@ -42,6 +54,10 @@ class VendorRegistrationData {
     String? password,
   }) {
     return VendorRegistrationData(
+      ownerName: ownerName ?? this.ownerName,
+      ownerDateOfBirth: ownerDateOfBirth ?? this.ownerDateOfBirth,
+      ownerGender: ownerGender ?? this.ownerGender,
+      ownerPhone: ownerPhone ?? this.ownerPhone,
       storeName: storeName ?? this.storeName,
       description: description ?? this.description,
       socialMedia: socialMedia ?? this.socialMedia,

@@ -12,6 +12,7 @@ import 'indven_screen4.dart';
 import 'indven_screen5.dart';
 import 'indven_screen6.dart';
 import 'indven_screen7.dart';
+import 'indven_owner_screen.dart';
 
 class IndividualVendorRegistrationFlow extends StatefulWidget {
   const IndividualVendorRegistrationFlow({super.key});
@@ -77,28 +78,33 @@ class _IndividualVendorRegistrationFlowState
         onBack: _previous,
         onContinue: _updateData,
       ),
-      2 => IndvenScreen2(
+      2 => IndvenOwnerScreen(
         data: _data,
         onBack: _previous,
         onContinue: _updateData,
       ),
-      3 => IndvenScreen3(
+      3 => IndvenScreen2(
         data: _data,
         onBack: _previous,
         onContinue: _updateData,
       ),
-      4 => IndvenScreen4(
+      4 => IndvenScreen3(
         data: _data,
         onBack: _previous,
         onContinue: _updateData,
       ),
-      5 => IndvenScreen5(
+      5 => IndvenScreen4(
+        data: _data,
+        onBack: _previous,
+        onContinue: _updateData,
+      ),
+      6 => IndvenScreen5(
         data: _data,
         verification: _verification,
         onBack: _previous,
         onVerified: _updateData,
       ),
-      6 => IndvenScreen6(
+      7 => IndvenScreen6(
         data: _data,
         onBack: _previous,
         onContinue: _updateData,

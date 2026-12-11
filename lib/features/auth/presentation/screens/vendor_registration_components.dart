@@ -40,6 +40,7 @@ class VendorRegistrationProgress extends StatelessWidget {
 
   static const _labels = [
     'Store\nInfo',
+    'Owner\nInfo',
     'Store\nLogo',
     'Store\nCategory',
     'Bank\nInfo',
@@ -59,7 +60,7 @@ class VendorRegistrationProgress extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Row(
                   children: [
-                    for (var index = 0; index < 4; index++)
+                    for (var index = 0; index < _labels.length - 1; index++)
                       Expanded(
                         child: Container(
                           height: 2,

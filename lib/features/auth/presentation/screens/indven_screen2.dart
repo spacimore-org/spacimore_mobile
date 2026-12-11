@@ -20,7 +20,7 @@ class IndvenScreen2 extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return VendorRegistrationPage(
-      step: 1,
+      step: 2,
       onBack: onBack,
       children: [
         const VendorIllustration(

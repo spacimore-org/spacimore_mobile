@@ -5,6 +5,7 @@ import '../../../../shared/widgets/auth_components.dart';
 import 'customer_registration_flow.dart';
 import 'individual_vendor_registration_flow.dart';
 import 'marketplace_selection_screen.dart';
+import 'business_vendor_registration_flow.dart';
 import 'vs_screen.dart';
 
 class CreateAccountRoleScreen extends StatefulWidget {
@@ -146,6 +147,13 @@ class _CreateAccountRoleScreenState extends State<CreateAccountRoleScreen>
                                             MaterialPageRoute<void>(
                                               builder: (_) =>
                                                   const IndividualVendorRegistrationFlow(),
+                                            ),
+                                          ),
+                                      onSelectBusiness: () =>
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  const BusinessVendorRegistrationFlow(),
                                             ),
                                           ),
                                     ),

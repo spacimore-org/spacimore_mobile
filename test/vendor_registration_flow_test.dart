@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:spacimore_mobile/core/theme/app_colors.dart';
 import 'package:spacimore_mobile/features/auth/presentation/screens/create_account_screen.dart';
 import 'package:spacimore_mobile/features/auth/presentation/screens/indven_screen6.dart';
 import 'package:spacimore_mobile/features/auth/presentation/models/vendor_registration_data.dart';
@@ -57,11 +58,37 @@ void main() {
       await _tapFilled(tester, 'Continue');
       _expectNoLayoutException(tester, 'after store information');
 
+      expect(find.text('Owner’s Personal Information'), findsOneWidget);
+      _expectActiveProgressStep(tester, 'Owner\nInfo');
+      await _tapFilled(tester, 'Continue');
+      expect(find.text('Enter the owner’s full name'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).at(0), 'Taylor Owner');
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'taylor@example.com',
+      );
+      await tester.tap(find.byType(TextFormField).at(2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('${DateTime.now().day}').last);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      final genderDropdown = find.byType(DropdownButtonFormField<String>).first;
+      await _makeVisible(tester, genderDropdown);
+      await tester.tap(genderDropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Female').last);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).at(3), '8001234567');
+      await _tapFilled(tester, 'Continue');
+      _expectNoLayoutException(tester, 'after owner information');
+
       expect(find.text('Store Media'), findsOneWidget);
+      _expectActiveProgressStep(tester, 'Store\nLogo');
       await _tapText(tester, 'Skip for now');
       _expectNoLayoutException(tester, 'after store media');
 
       expect(find.text('Business Category'), findsOneWidget);
+      _expectActiveProgressStep(tester, 'Store\nCategory');
       await tester.tap(find.byType(DropdownButtonFormField<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fashion & Clothing').last);
@@ -75,6 +102,7 @@ void main() {
       _expectNoLayoutException(tester, 'after category information');
 
       expect(find.text('Bank & Payout Information'), findsOneWidget);
+      _expectActiveProgressStep(tester, 'Bank\nInfo');
       await tester.tap(find.byType(DropdownButtonFormField<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Access Bank').last);
@@ -131,6 +159,12 @@ void main() {
 
 void _expectNoLayoutException(WidgetTester tester, String phase) {
   expect(tester.takeException(), isNull, reason: phase);
+}
+
+void _expectActiveProgressStep(WidgetTester tester, String label) {
+  final stepLabel = tester.widget<Text>(find.text(label));
+  expect(stepLabel.style?.color, AppColors.onboardingPurple);
+  expect(find.text('6'), findsOneWidget);
 }
 
 Future<void> _tapFilled(WidgetTester tester, String label) async {
