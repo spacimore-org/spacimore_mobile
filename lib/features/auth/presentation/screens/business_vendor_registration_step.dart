@@ -30,6 +30,8 @@ class _BusinessVendorRegistrationStepState
   late final Map<String, TextEditingController> _controllers;
   final Map<String, String> _selections = {};
   int _descriptionLength = 0;
+  bool _passwordVisible = false;
+  late final List<TextEditingController> _verificationControllers;
 
   static const _titles = [
     (
@@ -54,26 +56,34 @@ class _BusinessVendorRegistrationStepState
       'Tell us where your business is located.',
     ),
     (
-      'Business ',
-      'Documents',
-      'Add the documents needed to verify your business.',
+      'Business Category & ',
+      'Product Type',
+      'Help us understand what you sell.',
     ),
-    ('Store ', 'Media', 'Add a logo and cover image for your business store.'),
+    (
+      'Business Documents & ',
+      'Verification',
+      'Upload the required documents to verify your business.',
+    ),
     (
       'Bank & Payout ',
       'Information',
-      'Tell us where to send your business payouts.',
+      'Provide your bank details to receive payments from MarketPlace.',
+    ),
+    (
+      'Password Creation & ',
+      'Account Security',
+      'Create a strong password to keep your account safe and secure.',
     ),
     (
       'Email ',
       'Verification',
-      'Verify the email address for your business account.',
+      'We’ve sent a 6-digit verification code to your email address.',
     ),
-    ('Account ', 'Security', 'Create a password to secure your account.'),
     (
-      'Review ',
-      'Information',
-      'Check your details before creating your business account.',
+      'Registration ',
+      'Successful!',
+      'Your vendor account has been successfully created.',
     ),
   ];
 
@@ -85,13 +95,14 @@ class _BusinessVendorRegistrationStepState
         'Select business category',
         Icons.grid_view_rounded,
         options: [
-          'Fashion & Clothing',
           'Electronics',
+          'Fashion & Apparel',
           'Home & Living',
-          'Beauty & Personal Care',
-          'Food & Groceries',
-          'Sports & Outdoors',
-          'Other',
+          'Health & Beauty',
+          'Food & Beverages',
+          'Phones & Accessories',
+          'Computers & Accessories',
+          'Others',
         ],
       ),
       _BusinessField(
@@ -251,10 +262,33 @@ class _BusinessVendorRegistrationStepState
         keyboard: TextInputType.number,
       ),
     ],
+    5: [
+      _BusinessField(
+        'Business Category',
+        'Select business category',
+        Icons.grid_view_rounded,
+        options: [
+          'Electronics',
+          'Fashion & Apparel',
+          'Home & Living',
+          'Health & Beauty',
+          'Food & Beverages',
+          'Phones & Accessories',
+          'Computers & Accessories',
+          'Others',
+        ],
+      ),
+      _BusinessField(
+        'Product Type',
+        'Select product type',
+        Icons.sell_outlined,
+        options: ['Physical Products', 'Digital Products', 'Services'],
+      ),
+    ],
     7: [
       _BusinessField(
         'Bank Name',
-        'Select your bank',
+        'Select Bank',
         Icons.account_balance_outlined,
         options: [
           'Access Bank',
@@ -266,13 +300,13 @@ class _BusinessVendorRegistrationStepState
       ),
       _BusinessField(
         'Account Number',
-        'Enter 10-digit account number',
+        'Enter Account Number',
         Icons.credit_card_outlined,
         keyboard: TextInputType.number,
       ),
       _BusinessField(
         'Account Name',
-        'Enter account holder name',
+        'Account Name (as on bank account)',
         Icons.person_outline,
       ),
     ],
@@ -293,6 +327,7 @@ class _BusinessVendorRegistrationStepState
           text: widget.data.value(field.label),
         ),
     };
+    _verificationControllers = List.generate(6, (_) => TextEditingController());
     _descriptionLength =
         _controllers['Brief Business Description']?.text.length ?? 0;
   }
@@ -300,6 +335,9 @@ class _BusinessVendorRegistrationStepState
   @override
   void dispose() {
     for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    for (final controller in _verificationControllers) {
       controller.dispose();
     }
     super.dispose();
@@ -341,13 +379,16 @@ class _BusinessVendorRegistrationStepState
           ListView(
             padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
             children: [
-              _BusinessHeader(onBack: widget.onBack),
-              if (widget.step >= 5) ...[
+              _BusinessHeader(
+                onBack: widget.onBack,
+                showBack: widget.step != 10,
+              ),
+              if (widget.step == 7) ...[
                 const SizedBox(height: 14),
-                _BusinessProgress(step: widget.step),
+                const _BankProgress(),
               ],
               SizedBox(height: widget.step == 0 ? 10 : 8),
-              if (widget.step <= 4) _stepIllustration(),
+              _stepIllustration(),
               _BusinessStepHeading(
                 title: title.$1,
                 accentText: title.$2,
@@ -356,18 +397,19 @@ class _BusinessVendorRegistrationStepState
               SizedBox(height: widget.step == 0 ? 18 : 20),
               if (widget.step == 0) _welcomeContent(),
               if (_formFields.containsKey(widget.step)) _formContent(),
-              if (widget.step == 5) _documentUploads(context),
-              if (widget.step == 6) _storeMedia(context),
-              if (widget.step == 8) _emailVerification(),
-              if (widget.step == 9) _passwordContent(),
-              if (widget.step == 10) _reviewContent(),
+              if (widget.step == 7) _bankImportantNote(),
+              if (widget.step == 6) _documentUploads(context),
+              if (widget.step == 8) _passwordContent(),
+              if (widget.step == 9) _emailVerification(),
+              if (widget.step == 10) _registrationSuccess(),
               const SizedBox(height: 18),
               _BusinessPrimaryButton(
                 label: switch (widget.step) {
                   0 => 'Continue',
                   1 => 'Next',
-                  8 => 'Verify Email',
-                  10 => 'Create Business Account',
+                  7 => 'Save Bank Details',
+                  9 => 'Verify Email',
+                  10 => 'Go to Dashboard',
                   _ => 'Continue',
                 },
                 onPressed: _continue,
@@ -396,12 +438,18 @@ class _BusinessVendorRegistrationStepState
       1 => 'assets/images/business_vendor_business.png',
       2 => 'assets/images/business_vendor_owner.png',
       3 => 'assets/images/business_vendor_phone.png',
-      _ => 'assets/images/business_vendor_address.png',
+      4 => 'assets/images/business_vendor_address.png',
+      5 => 'assets/images/business_vendor_category.png',
+      6 => 'assets/images/business_vendor_documents.png',
+      7 => 'assets/images/business_vendor_bank.png',
+      8 => 'assets/images/business_vendor_password.png',
+      9 => 'assets/images/business_vendor_email.png',
+      _ => 'assets/images/business_vendor_success.png',
     };
     return Padding(
       padding: EdgeInsets.only(bottom: widget.step == 0 ? 4 : 0),
       child: SizedBox(
-        height: widget.step == 0 ? 210 : 190,
+        height: widget.step == 10 ? 330 : (widget.step == 0 ? 210 : 220),
         child: Center(
           child: Image.asset(
             imagePath,
@@ -497,8 +545,100 @@ class _BusinessVendorRegistrationStepState
             const SizedBox(height: 16),
             _mapLocationButton(),
           ],
+          if (widget.step == 5) ...[
+            const SizedBox(height: 22),
+            _popularCategories(),
+          ],
         ],
       ),
+    );
+  }
+
+  Widget _popularCategories() {
+    const categories = [
+      ('Electronics', Icons.shopping_cart_outlined),
+      ('Fashion & Apparel', Icons.checkroom_outlined),
+      ('Home & Living', Icons.home_outlined),
+      ('Health & Beauty', Icons.fitness_center_outlined),
+      ('Food & Beverages', Icons.restaurant_outlined),
+      ('Phones & Accessories', Icons.smartphone_outlined),
+      ('Computers & Accessories', Icons.computer_outlined),
+      ('Others', Icons.more_horiz),
+    ];
+    final selected =
+        _selections['Business Category'] ??
+        widget.data.value('Business Category');
+    return Column(
+      children: [
+        Row(
+          children: [
+            const Expanded(child: Divider(color: Color(0xFFD8C5FF))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Text(
+                'Popular Categories',
+                style: const TextStyle(
+                  color: AppColors.deepPurple,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const Expanded(child: Divider(color: Color(0xFFD8C5FF))),
+          ],
+        ),
+        const SizedBox(height: 12),
+        GridView.builder(
+          itemCount: categories.length,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 4,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: 1.05,
+          ),
+          itemBuilder: (context, index) {
+            final (label, icon) = categories[index];
+            final isSelected = selected == label;
+            return InkWell(
+              onTap: () =>
+                  setState(() => _selections['Business Category'] = label),
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.palePurple : Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isSelected
+                        ? AppColors.onboardingPurple
+                        : const Color(0xFFE7DCFF),
+                  ),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(icon, color: AppColors.onboardingPurple, size: 25),
+                    const SizedBox(height: 4),
+                    Text(
+                      label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.deepPurple,
+                        fontSize: 10,
+                        height: 1.15,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -586,6 +726,54 @@ class _BusinessVendorRegistrationStepState
     );
   }
 
+  Widget _bankImportantNote() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.palePurple,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.info_rounded, color: AppColors.onboardingPurple, size: 36),
+          SizedBox(width: 12),
+          SizedBox(
+            height: 54,
+            child: VerticalDivider(
+              color: AppColors.onboardingPurple,
+              thickness: 1.2,
+              width: 1,
+            ),
+          ),
+          SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Important Note:',
+                  style: TextStyle(
+                    color: AppColors.deepPurple,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Make sure the account name matches the bank account details to avoid payment delays.',
+                  style: TextStyle(
+                    color: AppColors.deepPurple,
+                    fontSize: 13,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildField(_BusinessField field) {
     final options = field.options;
     if (field.isDate) {
@@ -616,6 +804,12 @@ class _BusinessVendorRegistrationStepState
         children: [
           _fieldLabel('${field.label}${field.required ? ' *' : ' (Optional)'}'),
           DropdownButtonFormField<String>(
+            key: widget.step == 5 && field.label == 'Business Category'
+                ? ValueKey(
+                    'business-vendor-category-'
+                    '${_selections[field.label] ?? widget.data.value(field.label)}',
+                  )
+                : null,
             isExpanded: true,
             initialValue:
                 _selections[field.label] ??
@@ -623,9 +817,15 @@ class _BusinessVendorRegistrationStepState
                     ? null
                     : widget.data.value(field.label)),
             validator: field.required
-                ? (value) => value == null
-                      ? 'Select ${field.label.toLowerCase()}'
-                      : null
+                ? (value) {
+                    final selectedValue =
+                        value ??
+                        _selections[field.label] ??
+                        widget.data.value(field.label);
+                    return selectedValue.isEmpty
+                        ? 'Select ${field.label.toLowerCase()}'
+                        : null;
+                  }
                 : null,
             decoration: _decoration(
               field.hint,
@@ -714,67 +914,130 @@ class _BusinessVendorRegistrationStepState
   }
 
   Widget _documentUploads(BuildContext context) {
+    const documents = [
+      ('Business Registration Certificate', 'PDF, JPG or PNG • Max 5MB', true),
+      ('Owner’s ID Card', 'National ID, Driver’s License or Passport', true),
+      ('Business Logo', 'JPG or PNG • Max 2MB', false),
+      ('Additional Documents', 'Business License, Tax ID, etc.', false),
+    ];
     return Column(
       children: [
-        for (final label in const [
-          'Certificate of Incorporation *',
-          'Tax Identification Document *',
-          'Proof of Business Address *',
-        ]) ...[_uploadTile(context, label), const SizedBox(height: 12)],
-        const Text(
-          'Prototype only: document uploads are not connected.',
-          style: TextStyle(color: AppColors.muted, fontSize: 12),
+        for (final (label, details, isRequired) in documents) ...[
+          _fieldLabel('$label${isRequired ? ' *' : ' (Optional)'}'),
+          _uploadTile(context, label, details, isRequired: isRequired),
+          const SizedBox(height: 12),
+        ],
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.palePurple,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Row(
+            children: [
+              Icon(
+                Icons.verified_user_rounded,
+                color: AppColors.onboardingPurple,
+                size: 36,
+              ),
+              SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Your information is secure',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'We use industry-standard encryption to protect your data.',
+                      style: TextStyle(
+                        color: AppColors.deepPurple,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
   }
 
-  Widget _storeMedia(BuildContext context) {
-    return Column(
-      children: [
-        _uploadTile(context, 'Business Logo *'),
-        const SizedBox(height: 12),
-        _uploadTile(context, 'Store Cover Image *'),
-        const SizedBox(height: 12),
-        const Text(
-          'Recommended: PNG or JPG image files.',
-          style: TextStyle(color: AppColors.muted, fontSize: 12),
-        ),
-      ],
-    );
-  }
-
-  Widget _uploadTile(BuildContext context, String label) {
-    return InkWell(
-      onTap: () => showAppNotice(
-        context,
-        'File uploads are not connected in this prototype.',
-      ),
-      borderRadius: BorderRadius.circular(14),
+  Widget _uploadTile(
+    BuildContext context,
+    String label,
+    String details, {
+    required bool isRequired,
+  }) {
+    return CustomPaint(
+      painter: const _DashedRoundedBorderPainter(),
       child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: AppColors.palePurple,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFCEB6F9)),
+          color: const Color(0xFFFFFDFF),
+          borderRadius: BorderRadius.circular(16),
         ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.cloud_upload_outlined,
-              color: AppColors.deepPurple,
-              size: 28,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            onTap: () => showAppNotice(
+              context,
+              'File uploads are not connected in this prototype.',
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(fontWeight: FontWeight.w700),
+            borderRadius: BorderRadius.circular(16),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.cloud_upload_outlined,
+                    color: AppColors.onboardingPurple,
+                    size: 36,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Tap to upload',
+                          style: TextStyle(
+                            color: AppColors.onboardingPurple,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          details,
+                          style: const TextStyle(
+                            color: AppColors.deepPurple,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => showAppNotice(
+                      context,
+                      isRequired
+                          ? '$label is required to verify your business.'
+                          : '$label is optional.',
+                    ),
+                    tooltip: 'About $label',
+                    icon: const Icon(
+                      Icons.info_outline,
+                      color: AppColors.onboardingPurple,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const Icon(Icons.add, color: AppColors.deepPurple),
-          ],
+          ),
         ),
       ),
     );
@@ -782,26 +1045,122 @@ class _BusinessVendorRegistrationStepState
 
   Widget _emailVerification() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text(
-          'Prototype only: no email is sent. Enter 123456 to continue.',
-          style: TextStyle(color: AppColors.deepPurple, fontSize: 13),
-        ),
-        const SizedBox(height: 18),
-        TextFormField(
-          key: const ValueKey('business-vendor-verification-code'),
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-            LengthLimitingTextInputFormatter(6),
-          ],
-          onChanged: (value) => _selections['verificationCode'] = value,
-          decoration: _decoration(
-            '6-digit verification code',
-            Icons.verified_user_outlined,
+          'We’ve sent a 6-digit verification code to your email address.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.deepPurple,
+            fontSize: 16,
+            height: 1.4,
           ),
+        ),
+        const SizedBox(height: 28),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+          decoration: BoxDecoration(
+            color: AppColors.palePurple,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.email_outlined,
+                color: AppColors.onboardingPurple,
+                size: 29,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  widget.data.ownerEmail.isEmpty
+                      ? 'Owner email address'
+                      : widget.data.ownerEmail,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Color(0xFF101020),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => showAppNotice(
+                  context,
+                  'Go back to owner information to change this email address.',
+                ),
+                child: const Text('Change'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (
+              var index = 0;
+              index < _verificationControllers.length;
+              index++
+            )
+              SizedBox(
+                width: 48,
+                height: 56,
+                child: TextField(
+                  key: index == 0
+                      ? const ValueKey('business-vendor-verification-code')
+                      : ValueKey('business-vendor-verification-code-$index'),
+                  controller: _verificationControllers[index],
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  maxLength: 1,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(1),
+                  ],
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: '—',
+                    hintStyle: const TextStyle(color: AppColors.deepPurple),
+                    contentPadding: EdgeInsets.zero,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: AppColors.onboardingPurple,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(
+                        color: Color(0xFFD8C5FF),
+                        width: 1.4,
+                      ),
+                    ),
+                  ),
+                  onChanged: (value) {
+                    _selections['verificationCode'] = _verificationControllers
+                        .map((controller) => controller.text)
+                        .join();
+                    if (value.isNotEmpty && index < 5) {
+                      FocusScope.of(context).nextFocus();
+                    }
+                  },
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 32),
+        const Text(
+          'Didn’t receive the code?',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.deepPurple, fontSize: 16),
+        ),
+        TextButton(
+          onPressed: () => showAppNotice(
+            context,
+            'For this prototype, use verification code 123456.',
+          ),
+          child: const Text('Resend Code'),
         ),
       ],
     );
@@ -811,10 +1170,91 @@ class _BusinessVendorRegistrationStepState
     return Form(
       key: _formKey,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _passwordField('Password', 'Create a password'),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          _passwordRequirements(),
+          const SizedBox(height: 20),
           _passwordField('Confirm Password', 'Confirm your password'),
+          const SizedBox(height: 20),
+          _securityNotice(),
+        ],
+      ),
+    );
+  }
+
+  Widget _passwordRequirements() {
+    final password = _controllers['Password']?.text ?? '';
+    final requirements = [
+      ('Minimum 8 characters', password.length >= 8),
+      ('Include uppercase letter', RegExp(r'[A-Z]').hasMatch(password)),
+      ('Include lowercase letter', RegExp(r'[a-z]').hasMatch(password)),
+      ('Include number', RegExp(r'\d').hasMatch(password)),
+      (
+        'Include special character (@, #, etc.)',
+        RegExp(r'[^A-Za-z0-9]').hasMatch(password),
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (label, valid) in requirements)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                Icon(
+                  valid ? Icons.check_circle : Icons.check_circle_outline,
+                  color: AppColors.onboardingPurple,
+                  size: 19,
+                ),
+                const SizedBox(width: 9),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppColors.deepPurple,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _securityNotice() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.palePurple,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: const Row(
+        children: [
+          Icon(
+            Icons.verified_user_rounded,
+            color: AppColors.onboardingPurple,
+            size: 38,
+          ),
+          SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Your information is protected',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'We use industry-standard security measures to keep your data safe.',
+                  style: TextStyle(color: AppColors.deepPurple, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -828,77 +1268,80 @@ class _BusinessVendorRegistrationStepState
         _fieldLabel('$label *'),
         TextFormField(
           controller: _controllers[label],
-          obscureText: true,
+          obscureText: !_passwordVisible,
+          onChanged: label == 'Password' ? (_) => setState(() {}) : null,
           validator: (value) {
-            if (value == null || value.length < 8) {
-              return 'Use at least 8 characters';
-            }
-            if (label == 'Password' &&
-                (!RegExp(r'[A-Za-z]').hasMatch(value) ||
-                    !RegExp(r'\d').hasMatch(value))) {
-              return 'Include at least one letter and one number';
+            if (value == null || value.isEmpty) {
+              return 'Enter ${label.toLowerCase()}';
             }
             if (label == 'Confirm Password' &&
                 value != _controllers['Password']!.text) {
               return 'Passwords do not match';
             }
+            if (label == 'Password' && !_isPasswordStrong(value)) {
+              return 'Meet all password requirements';
+            }
             return null;
           },
-          decoration: _decoration(hint, Icons.lock_outline),
+          decoration: _decoration(
+            hint,
+            Icons.lock_outline,
+            suffix: IconButton(
+              onPressed: () =>
+                  setState(() => _passwordVisible = !_passwordVisible),
+              tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+              icon: Icon(
+                _passwordVisible ? Icons.visibility_off : Icons.visibility,
+                color: AppColors.deepPurple,
+              ),
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _reviewContent() {
+  bool _isPasswordStrong(String password) =>
+      password.length >= 8 &&
+      RegExp(r'[A-Z]').hasMatch(password) &&
+      RegExp(r'[a-z]').hasMatch(password) &&
+      RegExp(r'\d').hasMatch(password) &&
+      RegExp(r'[^A-Za-z0-9]').hasMatch(password);
+
+  Widget _registrationSuccess() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppColors.palePurple,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
       ),
-      child: Column(
+      child: const Row(
         children: [
-          for (final key in const [
-            'Business Name',
-            'Business Category',
-            'Business Type',
-            'Brief Business Description',
-            'Years in Business',
-            'Full Name',
-            'Email Address',
-            'Business Phone Number',
-            'Business Email Address',
-            'Business Address',
-          ])
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(
-                      key,
-                      style: const TextStyle(color: AppColors.deepPurple),
-                    ),
+          Icon(Icons.check_circle, color: AppColors.onboardingPurple, size: 50),
+          SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Welcome to MarketPlace!',
+                  style: TextStyle(
+                    color: Color(0xFF101020),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      widget.data.value(key).isEmpty
-                          ? 'Not provided'
-                          : widget.data.value(key),
-                      textAlign: TextAlign.end,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                ),
+                SizedBox(height: 6),
+                Text(
+                  'You can now start listing your products and growing your business.',
+                  style: TextStyle(
+                    color: AppColors.deepPurple,
+                    fontSize: 14,
+                    height: 1.35,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          const Divider(),
-          const Text(
-            'By creating an account, you confirm that these business details are accurate.',
-            style: TextStyle(color: AppColors.deepPurple, fontSize: 13),
           ),
         ],
       ),
@@ -950,7 +1393,7 @@ class _BusinessVendorRegistrationStepState
       widget.onContinue(widget.data);
       return;
     }
-    if (widget.step == 5 || widget.step == 6) {
+    if (widget.step == 6) {
       showAppNotice(
         context,
         'This prototype lets you continue without uploading files.',
@@ -958,8 +1401,11 @@ class _BusinessVendorRegistrationStepState
       widget.onContinue(widget.data);
       return;
     }
-    if (widget.step == 8) {
-      if (_selections['verificationCode'] != '123456') {
+    if (widget.step == 9) {
+      final verificationCode = _verificationControllers
+          .map((controller) => controller.text)
+          .join();
+      if (verificationCode != '123456') {
         showAppNotice(context, 'Enter the 6-digit demo code 123456.');
         return;
       }
@@ -982,45 +1428,118 @@ class _BusinessVendorRegistrationStepState
   }
 }
 
-class _BusinessProgress extends StatelessWidget {
-  const _BusinessProgress({required this.step});
+class _BankProgress extends StatelessWidget {
+  const _BankProgress();
 
-  final int step;
+  static const _stages = [
+    'Basic Info',
+    'Business Info',
+    'Profile Setup',
+    'Store Info',
+    'Bank Info',
+  ];
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            for (var index = 0; index < 11; index++) ...[
-              Expanded(
+    return SizedBox(
+      height: 66,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              Positioned(
+                left: 28,
+                right: 28,
+                top: 15,
                 child: Container(
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: index <= step
-                        ? AppColors.onboardingPurple
-                        : const Color(0xFFE5DFEF),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
+                  height: 1.5,
+                  color: AppColors.onboardingPurple,
                 ),
               ),
-              if (index < 10) const SizedBox(width: 4),
+              Row(
+                children: [
+                  for (var index = 0; index < _stages.length; index++)
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 31,
+                            height: 31,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: AppColors.onboardingPurple,
+                              shape: BoxShape.circle,
+                            ),
+                            child: index < _stages.length - 1
+                                ? const Icon(
+                                    Icons.check,
+                                    color: Colors.white,
+                                    size: 19,
+                                  )
+                                : const Text(
+                                    '5',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            _stages[index],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: index == _stages.length - 1
+                                  ? AppColors.deepPurple
+                                  : AppColors.onboardingPurple,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ],
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Step ${step + 1} of 11',
-          style: const TextStyle(
-            color: AppColors.deepPurple,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
+          );
+        },
+      ),
     );
   }
+}
+
+class _DashedRoundedBorderPainter extends CustomPainter {
+  const _DashedRoundedBorderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final border = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(1, 1, size.width - 2, size.height - 2),
+          const Radius.circular(16),
+        ),
+      );
+    final paint = Paint()
+      ..color = const Color(0xFFD8C5FF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+
+    for (final metric in border.computeMetrics()) {
+      for (var distance = 0.0; distance < metric.length; distance += 10) {
+        final end = distance + 6 < metric.length ? distance + 6 : metric.length;
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRoundedBorderPainter oldDelegate) =>
+      false;
 }
 
 class _ChecklistItem extends StatelessWidget {
@@ -1097,9 +1616,10 @@ class _BusinessStepHeading extends StatelessWidget {
 }
 
 class _BusinessHeader extends StatelessWidget {
-  const _BusinessHeader({required this.onBack});
+  const _BusinessHeader({required this.onBack, this.showBack = true});
 
   final VoidCallback onBack;
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -1114,26 +1634,27 @@ class _BusinessHeader extends StatelessWidget {
             height: 66,
             fit: BoxFit.contain,
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: AppColors.palePurple,
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                onPressed: onBack,
-                tooltip: 'Back',
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: AppColors.deepPurple,
-                  size: 23,
+          if (showBack)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: AppColors.palePurple,
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  onPressed: onBack,
+                  tooltip: 'Back',
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    color: AppColors.deepPurple,
+                    size: 23,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

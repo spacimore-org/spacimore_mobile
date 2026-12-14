@@ -26,7 +26,7 @@ void main() {
 
     expect(find.text('Welcome Vendor!'), findsOneWidget);
     expect(find.text('What You’ll Need'), findsOneWidget);
-    expect(find.text('Step 1 of 11'), findsNothing);
+    expect(find.text('Step 1 of 12'), findsNothing);
     await _tap(tester, 'Continue');
     expect(find.text('Business Information'), findsOneWidget);
 
@@ -40,7 +40,7 @@ void main() {
       find.byType(DropdownButtonFormField<String>).at(0),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Fashion & Clothing').last);
+    await tester.tap(find.text('Fashion & Apparel').last);
     await tester.pumpAndSettle();
     await _tapVisible(
       tester,
@@ -116,7 +116,7 @@ void main() {
     await _tap(tester, 'Continue');
 
     expect(find.text('Business Address Information'), findsOneWidget);
-    expect(find.text('Step 5 of 11'), findsNothing);
+    expect(find.text('Step 5 of 12'), findsNothing);
     await _enterTextVisible(
       tester,
       find.byType(TextFormField).at(0),
@@ -140,35 +140,99 @@ void main() {
     await _enterTextVisible(tester, find.byType(TextFormField).at(2), '100001');
     await _tap(tester, 'Continue');
 
-    expect(find.text('Business Documents'), findsOneWidget);
-    expect(find.text('Step 6 of 11'), findsOneWidget);
-    await _tap(tester, 'Continue');
-    await _tap(tester, 'Continue');
+    expect(find.text('Business Category & Product Type'), findsOneWidget);
+    expect(find.text('Popular Categories'), findsOneWidget);
+    await tester.ensureVisible(find.text('Electronics').first);
+    await tester.tap(find.text('Electronics').first);
+    await tester.pumpAndSettle();
+    await _tapVisible(
+      tester,
+      find.byType(DropdownButtonFormField<String>).at(1),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Physical Products').last);
+    await tester.pumpAndSettle();
     await _tap(tester, 'Continue');
 
+    expect(find.text('Business Documents & Verification'), findsOneWidget);
+    expect(find.text('Business Registration Certificate'), findsOneWidget);
+    expect(find.text('Owner’s ID Card'), findsOneWidget);
+    expect(find.text('Your information is secure'), findsOneWidget);
+    expect(find.text('Step 7 of 12'), findsNothing);
+    await _tap(tester, 'Continue');
+
+    expect(find.text('Bank & Payout Information'), findsOneWidget);
+    expect(find.text('Basic Info'), findsOneWidget);
+    expect(find.text('Bank Info'), findsOneWidget);
+    expect(
+      find.text(
+        'Make sure the account name matches the bank account details to avoid payment delays.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.byType(DropdownButtonFormField<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Access Bank').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(0), '0123456789');
-    await tester.enterText(
+    await _enterTextVisible(
+      tester,
+      find.byType(TextFormField).at(0),
+      '0123456789',
+    );
+    await _enterTextVisible(
+      tester,
       find.byType(TextFormField).at(1),
       'Taylor Trading Ltd',
     );
+    await _tap(tester, 'Save Bank Details');
+
+    expect(find.text('Password Creation & Account Security'), findsOneWidget);
+    expect(find.text('Minimum 8 characters'), findsOneWidget);
+    expect(find.text('Include special character (@, #, etc.)'), findsOneWidget);
+    await _enterTextVisible(
+      tester,
+      find.byType(TextFormField).at(0),
+      'weakpass1',
+    );
+    await _enterTextVisible(
+      tester,
+      find.byType(TextFormField).at(1),
+      'weakpass1',
+    );
+    await _tap(tester, 'Continue');
+    expect(find.text('Meet all password requirements'), findsOneWidget);
+    expect(find.text('Password Creation & Account Security'), findsOneWidget);
+
+    const strongPassword = 'StrongPass1!';
+    await _enterTextVisible(
+      tester,
+      find.byType(TextFormField).at(0),
+      strongPassword,
+    );
+    await _enterTextVisible(
+      tester,
+      find.byType(TextFormField).at(1),
+      strongPassword,
+    );
     await _tap(tester, 'Continue');
 
-    await tester.enterText(
-      find.byKey(const ValueKey('business-vendor-verification-code')),
-      '123456',
-    );
+    expect(find.text('Email Verification'), findsOneWidget);
+    const verificationCode = '123456';
+    for (var index = 0; index < verificationCode.length; index++) {
+      final key = index == 0
+          ? const ValueKey('business-vendor-verification-code')
+          : ValueKey('business-vendor-verification-code-$index');
+      await tester.enterText(
+        find.byKey(key),
+        verificationCode.substring(index, index + 1),
+      );
+      await tester.pump();
+    }
     await _tap(tester, 'Verify Email');
 
-    await tester.enterText(find.byType(TextFormField).at(0), 'SecurePass123');
-    await tester.enterText(find.byType(TextFormField).at(1), 'SecurePass123');
-    await _tap(tester, 'Continue');
-    expect(find.text('Review Information'), findsOneWidget);
-    await _tap(tester, 'Create Business Account');
-
+    expect(find.text('Registration Successful!'), findsOneWidget);
+    expect(find.text('Welcome to MarketPlace!'), findsOneWidget);
+    await _tap(tester, 'Go to Dashboard');
     expect(find.text('Taylor Trading Ltd'), findsOneWidget);
     await tester.tap(find.text('Add\nProducts'));
     await tester.pumpAndSettle();
