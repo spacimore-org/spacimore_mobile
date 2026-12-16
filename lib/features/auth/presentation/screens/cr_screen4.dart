@@ -73,10 +73,13 @@ class _CrScreen4State extends State<CrScreen4> {
       return;
     }
 
-    final result = await widget.verification.verifyCode(
-      widget.data.email,
-      _code,
-    );
+    late final EmailVerificationResult result;
+    try {
+      result = await widget.verification.verifyCode(widget.data.email, _code);
+    } catch (error) {
+      if (mounted) showAppNotice(context, error.toString());
+      return;
+    }
     if (!mounted) return;
 
     switch (result) {
@@ -85,10 +88,7 @@ class _CrScreen4State extends State<CrScreen4> {
       case EmailVerificationResult.invalidCode:
         showAppNotice(context, 'That verification code is not valid.');
       case EmailVerificationResult.unavailable:
-        showAppNotice(
-          context,
-          'Email verification is unavailable. Connect Supabase to continue.',
-        );
+        showAppNotice(context, 'Email verification is unavailable.');
     }
   }
 
@@ -114,7 +114,7 @@ class _CrScreen4State extends State<CrScreen4> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: const Text(
-            'Prototype only: no email is sent. Enter 123456 to preview the next step.',
+            'Enter the 6-digit code sent to your email address.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppColors.deepPurple,
@@ -174,10 +174,7 @@ class _CrScreen4State extends State<CrScreen4> {
               style: TextStyle(color: AppColors.muted, fontSize: 13),
             ),
             TextButton(
-              onPressed: () => showAppNotice(
-                context,
-                'Prototype only: no email is sent. Use 123456 to continue.',
-              ),
+              onPressed: _resendCode,
               style: TextButton.styleFrom(
                 foregroundColor: AppColors.onboardingPurple,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -190,6 +187,15 @@ class _CrScreen4State extends State<CrScreen4> {
         RegistrationContinueButton(label: 'Verify', onPressed: _verify),
       ],
     );
+  }
+
+  Future<void> _resendCode() async {
+    try {
+      await widget.verification.resendCode(widget.data.email);
+      if (mounted) showAppNotice(context, 'A new verification code was sent.');
+    } catch (error) {
+      if (mounted) showAppNotice(context, error.toString());
+    }
   }
 }
 

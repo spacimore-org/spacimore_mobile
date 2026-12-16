@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
+import '../../../auth/presentation/screens/auth_session_navigation.dart';
 import '../models/business_vendor_product.dart';
 import 'business_vendor_components.dart';
 import 'business_vendor_product_management_screen.dart';
@@ -81,6 +82,11 @@ class _BusinessVendorDashboardScreenState
                       showAppNotice(context, 'You have no new notifications.'),
                   tooltip: 'Notifications',
                   icon: const Icon(Icons.notifications_none_rounded),
+                ),
+                IconButton.filledTonal(
+                  onPressed: () => signOutToWelcome(context),
+                  tooltip: 'Sign out',
+                  icon: const Icon(Icons.logout_rounded),
                 ),
               ],
             ),

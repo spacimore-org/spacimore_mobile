@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../core/theme/app_colors.dart';
-import '../features/onboarding/presentation/screens/splash_screen.dart';
+import '../features/auth/presentation/screens/marketplace_dashboard_router.dart';
 
 class SpacimoreApp extends StatelessWidget {
   const SpacimoreApp({super.key});
@@ -17,7 +17,7 @@ class SpacimoreApp extends StatelessWidget {
         textTheme: GoogleFonts.ralewayTextTheme(),
         useMaterial3: true,
       ),
-      home: const SplashScreen(),
+      home: const MarketplaceAppEntry(),
     );
   }
 }

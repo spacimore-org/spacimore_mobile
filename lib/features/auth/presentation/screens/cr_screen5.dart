@@ -30,7 +30,7 @@ class CrScreen5 extends StatelessWidget {
           const RegistrationStepHeading(
             title: 'Registration ',
             accentText: 'Success',
-            subtitle: 'Your prototype account is ready. Connect Supabase to create a real account.',
+            subtitle: 'Your SpaciMore account is ready to use.',
             centered: true,
           ),
           const SizedBox(height: 28),
@@ -68,9 +68,12 @@ class CrScreen5 extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Customer ID: DEMO-0001',
-                        style: TextStyle(color: AppColors.muted, fontSize: 14),
+                      Text(
+                        data.email,
+                        style: const TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),
@@ -105,16 +108,6 @@ class CrScreen5 extends StatelessWidget {
                 ),
               ),
               child: const Text('Continue Shopping'),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Prototype only: registration is not yet saved to Supabase.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: AppColors.deepPurple,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
             ),
           ),
         ],

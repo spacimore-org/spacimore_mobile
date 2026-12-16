@@ -43,7 +43,7 @@ class _CrScreen2State extends State<CrScreen2> {
   String? _phoneValidator(String? value) {
     final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
     if (digits.isEmpty) return 'Enter your phone number';
-    if (digits.length < 7 || digits.length > 15) {
+    if (digits.length < 7 || digits.length > 10) {
       return 'Enter a valid phone number';
     }
     return null;

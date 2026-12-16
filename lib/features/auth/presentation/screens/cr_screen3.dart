@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../shared/widgets/auth_components.dart';
 import '../models/customer_registration_data.dart';
 import 'customer_registration_components.dart';
 
@@ -10,12 +9,14 @@ class CrScreen3 extends StatefulWidget {
     required this.data,
     required this.onBack,
     required this.onContinue,
+    this.isSubmitting = false,
     super.key,
   });
 
   final CustomerRegistrationData data;
   final VoidCallback onBack;
   final ValueChanged<CustomerRegistrationData> onContinue;
+  final bool isSubmitting;
 
   @override
   State<CrScreen3> createState() => _CrScreen3State();
@@ -46,7 +47,7 @@ class _CrScreen3State extends State<CrScreen3> {
     final password = _passwordController.text;
     if (password.isEmpty) return 0;
     var score = 0;
-    if (password.length >= 8) score++;
+    if (password.length >= 12) score++;
     if (RegExp(r'[A-Z]').hasMatch(password)) score++;
     if (RegExp(r'[a-z]').hasMatch(password)) score++;
     if (RegExp(r'\d').hasMatch(password)) score++;
@@ -55,13 +56,13 @@ class _CrScreen3State extends State<CrScreen3> {
   }
 
   String get _strengthLabel {
-    if (_strength >= 4) return 'Strong';
+    if (_strength == 5) return 'Strong';
     if (_strength >= 2) return 'Medium';
     return 'Weak';
   }
 
   Color get _strengthColor {
-    if (_strength >= 4) return const Color(0xFF5CC325);
+    if (_strength == 5) return const Color(0xFF5CC325);
     if (_strength >= 2) return const Color(0xFFE6A100);
     return AppColors.onboardingPurple;
   }
@@ -69,6 +70,22 @@ class _CrScreen3State extends State<CrScreen3> {
   void _continue() {
     if (!_formKey.currentState!.validate()) return;
     widget.onContinue(widget.data.copyWith(password: _passwordController.text));
+  }
+
+  String? _customerPasswordValidator(String? value) {
+    if (value == null || value.isEmpty) return 'Enter a new password';
+    if (value.length < 12) return 'Use at least 12 characters';
+    if (!RegExp(r'[A-Z]').hasMatch(value)) {
+      return 'Include an uppercase letter';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(value)) {
+      return 'Include a lowercase letter';
+    }
+    if (!RegExp(r'\d').hasMatch(value)) return 'Include a number';
+    if (!RegExp(r'[^A-Za-z0-9]').hasMatch(value)) {
+      return 'Include a special character';
+    }
+    return null;
   }
 
   @override
@@ -93,7 +110,7 @@ class _CrScreen3State extends State<CrScreen3> {
                 hint: 'Enter a new password',
                 obscureText: _obscurePassword,
                 prefixIcon: Icons.lock_outline,
-                validator: newPasswordValidator,
+                validator: _customerPasswordValidator,
                 onChanged: (_) => setState(() {}),
                 suffix: IconButton(
                   onPressed: () =>
@@ -143,8 +160,8 @@ class _CrScreen3State extends State<CrScreen3> {
               ),
               const SizedBox(height: 48),
               RegistrationContinueButton(
-                label: 'Continue',
-                onPressed: _continue,
+                label: widget.isSubmitting ? 'Creating Account...' : 'Continue',
+                onPressed: widget.isSubmitting ? () {} : _continue,
               ),
             ],
           ),

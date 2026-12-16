@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../models/marketplace_login_type.dart';
 import 'create_account_screen.dart';
 import 'password_recovery_screens.dart';
+import '../services/marketplace_auth_service.dart';
+import 'marketplace_dashboard_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 
@@ -10,11 +12,13 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     this.initialType = MarketplaceLoginType.customer,
     this.notice,
+    this.authService,
     super.key,
   });
 
   final MarketplaceLoginType initialType;
   final String? notice;
+  final MarketplaceAuthService? authService;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -27,6 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
   MarketplaceLoginType _type = MarketplaceLoginType.customer;
   bool _obscurePassword = true;
   bool _rememberMe = false;
+  bool _isSigningIn = false;
 
   @override
   void initState() {
@@ -46,9 +51,29 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _login() {
+  Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
-    showAppNotice(context, 'Sign in is not connected yet.');
+
+    setState(() => _isSigningIn = true);
+    try {
+      final user = await (widget.authService ?? MarketplaceAuthService())
+          .signIn(
+            email: _emailController.text,
+            password: _passwordController.text,
+            expectedRole: _type == MarketplaceLoginType.customer
+                ? 'buyer'
+                : 'seller',
+          );
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => dashboardForUser(user)),
+        (route) => false,
+      );
+    } catch (error) {
+      if (mounted) showAppNotice(context, error.toString());
+    } finally {
+      if (mounted) setState(() => _isSigningIn = false);
+    }
   }
 
   void _forgotPassword() {
@@ -160,7 +185,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                PrimaryButton(label: 'Login in', onPressed: _login),
+                PrimaryButton(
+                  label: _isSigningIn ? 'Signing in...' : 'Login in',
+                  onPressed: _isSigningIn ? () {} : _login,
+                ),
               ],
             ),
           ),

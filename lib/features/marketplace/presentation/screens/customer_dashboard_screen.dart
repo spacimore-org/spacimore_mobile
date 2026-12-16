@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
+import '../../../auth/presentation/screens/auth_session_navigation.dart';
 
 class CustomerDashboardScreen extends StatefulWidget {
   const CustomerDashboardScreen({
@@ -624,7 +625,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: const Text(
-            'Prototype dashboard: profile and orders are not saved to an account.',
+            'Your account profile is shared with SpaciMore web. Orders and delivery addresses are not connected yet.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.deepPurple, fontSize: 13),
           ),
@@ -649,6 +650,15 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
               ),
             ),
           ),
+        Card(
+          color: Colors.white,
+          elevation: 0,
+          child: ListTile(
+            leading: const Icon(Icons.logout, color: AppColors.deepPurple),
+            title: const Text('Sign out'),
+            onTap: () => signOutToWelcome(context),
+          ),
+        ),
       ],
     );
   }

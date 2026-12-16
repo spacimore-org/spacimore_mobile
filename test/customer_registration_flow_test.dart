@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:spacimore_mobile/features/auth/presentation/models/customer_registration_data.dart';
+import 'package:spacimore_mobile/features/auth/presentation/services/customer_email_verification.dart';
 import 'package:spacimore_mobile/features/auth/presentation/screens/customer_registration_flow.dart';
 
 void main() {
@@ -12,7 +14,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(home: CustomerRegistrationFlow()),
+      MaterialApp(
+        home: CustomerRegistrationFlow(
+          verification: _FakeCustomerEmailVerification(),
+        ),
+      ),
     );
 
     expect(find.text('First Name *'), findsOneWidget);
@@ -33,7 +39,10 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(1), 'Password123!');
     await _tap(tester, 'Continue');
 
-    expect(find.textContaining('no email is sent'), findsOneWidget);
+    expect(
+      find.text('Enter the 6-digit code sent to your email address.'),
+      findsOneWidget,
+    );
     for (var index = 0; index < 6; index++) {
       await tester.enterText(
         find.byKey(ValueKey('verification-digit-$index')),
@@ -61,6 +70,20 @@ void main() {
     expect(find.text('Continue to checkout'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _FakeCustomerEmailVerification implements CustomerEmailVerification {
+  @override
+  Future<bool> createAccount(CustomerRegistrationData data) async => true;
+
+  @override
+  Future<EmailVerificationResult> verifyCode(String email, String code) async =>
+      code == '123456'
+      ? EmailVerificationResult.verified
+      : EmailVerificationResult.invalidCode;
+
+  @override
+  Future<void> resendCode(String email) async {}
 }
 
 Future<void> _tap(WidgetTester tester, String label) async {
