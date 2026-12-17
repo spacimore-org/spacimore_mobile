@@ -7,6 +7,10 @@ class SupabaseConfig {
   static const publishableKey = String.fromEnvironment(
     'SUPABASE_PUBLISHABLE_KEY',
   );
+  static const apiBaseUrl = String.fromEnvironment(
+    'SPACIMORE_API_URL',
+    defaultValue: 'https://spacimore.vercel.app',
+  );
 
   static bool get isConfigured => url.isNotEmpty && publishableKey.isNotEmpty;
 

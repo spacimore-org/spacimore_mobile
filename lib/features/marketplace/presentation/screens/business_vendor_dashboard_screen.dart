@@ -1,11 +1,20 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/backend/marketplace_repository.dart';
+import '../../../../core/backend/supabase_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 import '../../../auth/presentation/screens/auth_session_navigation.dart';
 import '../models/business_vendor_product.dart';
+import '../models/vendor_order.dart';
 import 'business_vendor_components.dart';
 import 'business_vendor_product_management_screen.dart';
+import 'customer_account_screens.dart';
+import 'vendor_orders_screen.dart';
+import 'vendor_analytics_screen.dart';
+import 'vendor_merchant_studio_screen.dart';
+import 'vendor_profile_screen.dart';
 
 class BusinessVendorDashboardScreen extends StatefulWidget {
   const BusinessVendorDashboardScreen({required this.storeName, super.key});
@@ -19,7 +28,7 @@ class BusinessVendorDashboardScreen extends StatefulWidget {
 
 class _BusinessVendorDashboardScreenState
     extends State<BusinessVendorDashboardScreen> {
-  static const _products = [
+  static const _sampleProducts = [
     BusinessVendorProduct(
       name: 'Air Force Sneakers',
       category: 'Fashion & Clothing',
@@ -47,22 +56,193 @@ class _BusinessVendorDashboardScreenState
     ),
   ];
 
-  int _selectedTab = 0;
+  final int _selectedTab = 0;
+  final _repository = MarketplaceRepository();
+  List<BusinessVendorProduct> _products = _sampleProducts;
+  List<Map<String, dynamic>> _orders = [];
+  String _storeName = '';
+  String? _accountStatus;
+  String? _sellerType;
+  String? _loadError;
+  bool _loading = false;
+  int _unreadNotifications = 0;
+  String? _notificationError;
 
-  void _openProducts({bool addProduct = false}) {
+  @override
+  void initState() {
+    super.initState();
+    _storeName = widget.storeName;
+    if (SupabaseConfig.isConfigured) {
+      _products = [];
+      _loadVendorDashboard();
+    }
+  }
+
+  Future<void> _loadVendorDashboard() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final profile = await _repository.getVendorProfile();
+      final status = profile['verification_status'] as String;
+      final products = await _repository.getVendorProducts();
+      final orders = await _repository.getVendorOrders();
+      var unreadNotifications = 0;
+      String? notificationError;
+      try {
+        unreadNotifications = await _repository.getUnreadNotificationCount();
+      } catch (error) {
+        notificationError = error.toString();
+      }
+      if (!mounted) return;
+      setState(() {
+        _accountStatus = status;
+        _sellerType = profile['seller_type'] as String?;
+        _storeName =
+            (profile['store_name'] as String?)?.trim().isNotEmpty == true
+            ? (profile['store_name'] as String).trim()
+            : (profile['business_name'] as String?)?.trim().isNotEmpty == true
+            ? (profile['business_name'] as String).trim()
+            : widget.storeName;
+        _products = products.map(_productFromRow).toList();
+        _orders = orders;
+        _unreadNotifications = unreadNotifications;
+        _notificationError = notificationError;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => const CustomerNotificationsScreen(),
+      ),
+    );
+    if (mounted && SupabaseConfig.isConfigured) {
+      try {
+        final count = await _repository.getUnreadNotificationCount();
+        if (mounted) setState(() => _unreadNotifications = count);
+      } catch (error) {
+        if (mounted) showAppNotice(context, error.toString());
+      }
+    }
+  }
+
+  void _openAnalytics() {
+    if (!SupabaseConfig.isConfigured) {
+      showAppNotice(context, 'Connect your vendor account to view analytics.');
+      return;
+    }
     Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const VendorAnalyticsScreen()),
+    );
+  }
+
+  void _openOrders() {
+    if (!SupabaseConfig.isConfigured) {
+      showAppNotice(context, 'Connect your vendor account to view orders.');
+      return;
+    }
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const VendorOrdersScreen()));
+  }
+
+  Future<void> _openProfile() async {
+    if (!SupabaseConfig.isConfigured) {
+      showAppNotice(
+        context,
+        'Connect your vendor account to edit your profile.',
+      );
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const VendorProfileScreen()),
+    );
+    if (mounted) _loadVendorDashboard();
+  }
+
+  BusinessVendorProduct _productFromRow(Map<String, dynamic> row) {
+    final category = row['categories'];
+    final dbStatus = row['status'] as String;
+    final images =
+        (row['product_images'] as List? ?? const [])
+            .whereType<Map>()
+            .where((image) => image['storage_path'] is String)
+            .toList()
+          ..sort(
+            (a, b) => ((a['position'] as num?) ?? 0).compareTo(
+              (b['position'] as num?) ?? 0,
+            ),
+          );
+    return BusinessVendorProduct(
+      id: row['id'] as String,
+      name: row['name'] as String,
+      category: category is Map<String, dynamic>
+          ? category['name'] as String? ?? 'Other'
+          : 'Other',
+      price: (row['price_kobo'] as num) / 100,
+      stock: (row['stock_quantity'] as num).toInt(),
+      reviewNote: row['review_note'] as String?,
+      imageUrl: images.isEmpty
+          ? null
+          : _repository.productImageUrl(images.first['storage_path'] as String),
+      persistedStatus: switch (dbStatus) {
+        'live' => 'Active',
+        'pending' => 'Pending review',
+        'rejected' => 'Rejected',
+        'archived' => 'Archived',
+        _ => 'Draft',
+      },
+    );
+  }
+
+  Future<void> _openProducts({bool addProduct = false}) async {
+    var products = _products;
+    if (SupabaseConfig.isConfigured) {
+      try {
+        final profile = await _repository.getVendorProfile();
+        if (profile['verification_status'] != 'approved') {
+          if (mounted) {
+            showAppNotice(
+              context,
+              'Your vendor account must be approved before managing products.',
+            );
+          }
+          return;
+        }
+        products = (await _repository.getVendorProducts())
+            .map(_productFromRow)
+            .toList();
+      } catch (error) {
+        if (mounted) showAppNotice(context, error.toString());
+        return;
+      }
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BusinessVendorProductManagementScreen(
-          storeName: widget.storeName,
-          initialProducts: _products,
+          storeName: _storeName,
+          initialProducts: products,
           openAddProductOnStart: addProduct,
         ),
       ),
     );
+    if (mounted && SupabaseConfig.isConfigured) _loadVendorDashboard();
   }
 
   @override
   Widget build(BuildContext context) {
+    final quickActionWidth = (MediaQuery.sizeOf(context).width - 70) / 4;
     return Scaffold(
       backgroundColor: const Color(0xFFFCFBFF),
       body: SafeArea(
@@ -70,18 +250,54 @@ class _BusinessVendorDashboardScreenState
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
           children: [
             const BusinessVendorHeader(),
+            if (_loading) const LinearProgressIndicator(),
+            if (_loadError != null)
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text('Vendor data could not be loaded: $_loadError'),
+              ),
+            if (_accountStatus != null)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.info_outline),
+                  title: Text('Vendor application: ${_accountStatus!}'),
+                  subtitle: Text(
+                    _accountStatus == 'approved'
+                        ? 'Your store is approved.'
+                        : _accountStatus == 'rejected'
+                        ? 'Contact seller support for next steps.'
+                        : 'Product management is available after approval.',
+                  ),
+                ),
+              ),
+            if (_notificationError != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  'Notification count is unavailable: $_notificationError',
+                ),
+              ),
             const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
-                  child: BusinessVendorStoreCard(storeName: widget.storeName),
+                  child: BusinessVendorStoreCard(
+                    storeName: _storeName,
+                    subtitle: _sellerType == null
+                        ? null
+                        : '$_sellerType seller',
+                    verified: _accountStatus == 'approved',
+                  ),
                 ),
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  onPressed: () =>
-                      showAppNotice(context, 'You have no new notifications.'),
+                  onPressed: _openNotifications,
                   tooltip: 'Notifications',
-                  icon: const Icon(Icons.notifications_none_rounded),
+                  icon: Badge(
+                    isLabelVisible: _unreadNotifications > 0,
+                    label: Text('$_unreadNotifications'),
+                    child: const Icon(Icons.notifications_none_rounded),
+                  ),
                 ),
                 IconButton.filledTonal(
                   onPressed: () => signOutToWelcome(context),
@@ -91,9 +307,7 @@ class _BusinessVendorDashboardScreenState
               ],
             ),
             const SizedBox(height: 20),
-            _metrics(),
-            const SizedBox(height: 20),
-            _growthCard(),
+            if (!_loading && _loadError == null) _metrics(),
             const SizedBox(height: 24),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -116,34 +330,52 @@ class _BusinessVendorDashboardScreenState
               ],
             ),
             const SizedBox(height: 8),
-            Row(
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
               children: [
-                Expanded(
+                SizedBox(
+                  width: quickActionWidth,
                   child: _QuickAction(
                     icon: Icons.inventory_2_outlined,
                     label: 'Add\nProducts',
                     onTap: () => _openProducts(addProduct: true),
                   ),
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
+                SizedBox(
+                  width: quickActionWidth,
                   child: _QuickAction(
                     icon: Icons.assignment_outlined,
                     label: 'Manage\nOrders',
+                    onTap: _openOrders,
                   ),
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
+                SizedBox(
+                  width: quickActionWidth,
                   child: _QuickAction(
-                    icon: Icons.sell_outlined,
-                    label: 'Manage\nPromotions',
+                    icon: Icons.storefront_outlined,
+                    label: 'Store\nProfile',
+                    onTap: _openProfile,
                   ),
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
+                SizedBox(
+                  width: quickActionWidth,
                   child: _QuickAction(
-                    icon: Icons.bar_chart_rounded,
-                    label: 'View\nAnalytics',
+                    icon: Icons.notifications_outlined,
+                    label: 'View\nNotifications',
+                    onTap: _openNotifications,
+                  ),
+                ),
+                SizedBox(
+                  width: quickActionWidth,
+                  child: _QuickAction(
+                    icon: Icons.store_mall_directory_outlined,
+                    label: 'Merchant\nStudio',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const VendorMerchantStudioScreen(),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -159,10 +391,7 @@ class _BusinessVendorDashboardScreenState
                   ),
                 ),
                 TextButton(
-                  onPressed: () => showAppNotice(
-                    context,
-                    'Order management is not connected in this prototype.',
-                  ),
+                  onPressed: _openOrders,
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
                     minimumSize: Size.zero,
@@ -173,7 +402,17 @@ class _BusinessVendorDashboardScreenState
               ],
             ),
             const SizedBox(height: 4),
-            const _RecentOrders(),
+            if (_loadError != null)
+              const Text('Orders are unavailable. Please retry.')
+            else if (_loading)
+              const Center(child: CircularProgressIndicator())
+            else if (_orders.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Text('No vendor orders are available yet.'),
+              )
+            else
+              _recentVendorOrders(),
             const SizedBox(height: 18),
             _supportCard(context),
           ],
@@ -182,14 +421,14 @@ class _BusinessVendorDashboardScreenState
       bottomNavigationBar: BusinessVendorBottomNavigation(
         selectedIndex: _selectedTab,
         onSelect: (index) {
-          setState(() => _selectedTab = index);
           if (index == 1) {
             _openProducts();
+          } else if (index == 3) {
+            _openProfile();
+          } else if (index == 2) {
+            _openAnalytics();
           } else if (index != 0) {
-            showAppNotice(
-              context,
-              '${index == 2 ? 'Analytics' : 'Settings'} is coming soon.',
-            );
+            showAppNotice(context, 'Settings is coming soon.');
           }
         },
       ),
@@ -197,17 +436,56 @@ class _BusinessVendorDashboardScreenState
   }
 
   Widget _metrics() {
-    const metrics = [
-      (Icons.shopping_bag_outlined, '₦450,000', 'Total Sales'),
-      (Icons.shopping_cart_outlined, '124', 'Total Orders'),
-      (Icons.visibility_outlined, '8.5K', 'Store Views'),
-      (Icons.star_outline_rounded, '4.7', 'Store Rating'),
-    ];
-    return Row(
+    final orderIds = _orders.map((order) => order['order_id']).toSet();
+    final live = _products
+        .where((product) => product.status == 'Active')
+        .toList();
+    final metrics = SupabaseConfig.isConfigured
+        ? [
+            (Icons.inventory_2_outlined, '${_products.length}', 'Products'),
+            (Icons.visibility_outlined, '${live.length}', 'Live'),
+            (
+              Icons.hourglass_empty,
+              '${_products.where((p) => p.status == 'Pending review').length}',
+              'In review',
+            ),
+            (
+              Icons.error_outline,
+              '${_products.where((p) => p.status == 'Rejected').length}',
+              'Rejected',
+            ),
+            (
+              Icons.inventory_outlined,
+              '${live.fold<int>(0, (total, p) => total + p.stock)}',
+              'Live stock',
+            ),
+            if (_sellerType == 'individual') ...[
+              (Icons.shopping_cart_outlined, '${orderIds.length}', 'Orders'),
+              (
+                Icons.payments_outlined,
+                vendorMoney(vendorGrossSalesKobo(_orders)),
+                'Gross sales',
+              ),
+              (
+                Icons.warning_amber,
+                '${live.where((p) => p.stock > 0 && p.stock <= 5).length}',
+                'Low stock',
+              ),
+            ],
+          ]
+        : [
+            (Icons.shopping_bag_outlined, '₦450,000', 'Total Sales'),
+            (Icons.shopping_cart_outlined, '124', 'Total Orders'),
+            (Icons.visibility_outlined, '8.5K', 'Store Views'),
+            (Icons.star_outline_rounded, '4.7', 'Store Rating'),
+          ];
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
         for (var index = 0; index < metrics.length; index++) ...[
-          if (index > 0) const SizedBox(width: 8),
-          Expanded(
+          SizedBox(
+            width: (MediaQuery.sizeOf(context).width - 56) / 2,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
               decoration: BoxDecoration(
@@ -250,41 +528,13 @@ class _BusinessVendorDashboardScreenState
     );
   }
 
-  Widget _growthCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF5420EA), Color(0xFFA14AFF)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Grow Your Store',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Boost your sales with our marketing tools and promotions.',
-                  style: TextStyle(color: Colors.white, height: 1.3),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Icon(Icons.trending_up_rounded, color: Colors.white, size: 56),
-        ],
-      ),
+  Widget _recentVendorOrders() {
+    final orders = VendorOrder.fromRows(_orders);
+    return Column(
+      children: orders
+          .take(5)
+          .map((order) => VendorOrderTile(order: order))
+          .toList(),
     );
   }
 
@@ -309,14 +559,28 @@ class _BusinessVendorDashboardScreenState
               style: TextStyle(color: AppColors.deepPurple, height: 1.3),
             ),
           ),
-          TextButton(
-            onPressed: () =>
-                showAppNotice(context, 'Support is not connected yet.'),
-            child: const Text('Contact'),
-          ),
+          TextButton(onPressed: _contactSupport, child: const Text('Contact')),
         ],
       ),
     );
+  }
+
+  Future<void> _contactSupport() async {
+    final uri = Uri(
+      scheme: 'mailto',
+      path: 'support@spacimore.com',
+      queryParameters: {'subject': 'SpaciMore vendor support'},
+    );
+    try {
+      if (!await launchUrl(uri, mode: LaunchMode.externalApplication) &&
+          mounted) {
+        showAppNotice(context, 'No email app is available on this device.');
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppNotice(context, 'Support email could not be opened: $error');
+      }
+    }
   }
 }
 
@@ -355,73 +619,6 @@ class _QuickAction extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _RecentOrders extends StatelessWidget {
-  const _RecentOrders();
-
-  static const _orders = [
-    ('MP001245', '2 items • 15 Sep, 2025 • 10:30 AM', 'Delivered'),
-    ('MP001244', '1 item • 14 Sep, 2025 • 4:15 PM', 'Processing'),
-    ('MP001243', '1 item • 13 Sep, 2025 • 1:20 PM', 'Shipped'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE9E0FA)),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          for (var index = 0; index < _orders.length; index++) ...[
-            if (index > 0) const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: AppColors.palePurple,
-                    child: Icon(
-                      index == 0
-                          ? Icons.checkroom_rounded
-                          : index == 1
-                          ? Icons.shopping_bag_rounded
-                          : Icons.watch_rounded,
-                      color: AppColors.deepPurple,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Order #${_orders[index].$1}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          _orders[index].$2,
-                          style: const TextStyle(
-                            color: AppColors.deepPurple,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right, color: AppColors.deepPurple),
-                ],
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/marketplace_login_type.dart';
+import '../../../../core/backend/supabase_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 
@@ -19,25 +21,21 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  bool _sending = false;
 
-  @override
-  void dispose() {
-    _emailController.dispose();
-    super.dispose();
-  }
-
-  void _sendResetLink() {
-    if (!_formKey.currentState!.validate()) return;
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ResetPasswordScreen(
-          loginType: widget.loginType,
-          loginScreenBuilder: widget.loginScreenBuilder,
-        ),
-      ),
-    );
+  Future<void> _sendResetLink() async {
+    setState(() => _sending = true);
+    try {
+      final launched = await launchUrl(
+        Uri.parse('${SupabaseConfig.apiBaseUrl}/forgot-password'),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched) throw StateError('Could not open password recovery.');
+    } catch (error) {
+      if (mounted) showAppNotice(context, error.toString());
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   @override
@@ -59,28 +57,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           const SizedBox(height: 8),
           const ScreenHeading(
             title: 'Forgot Password',
-            subtitle: 'No worries! enter your email address or phone number and we’ll send a reset link',
+            subtitle:
+                'Open the secure SpaciMore website to reset your password.',
           ),
           const SizedBox(height: 30),
-          Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                AppFormField(
-                  controller: _emailController,
-                  label: 'Email Address',
-                  hint: 'Enter your email address',
-                  icon: Icons.mail_outline,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: emailValidator,
-                ),
-                const SizedBox(height: 28),
-                PrimaryButton(
-                  label: 'Send Reset Link',
-                  onPressed: _sendResetLink,
-                ),
-              ],
-            ),
+          PrimaryButton(
+            label: _sending ? 'Opening...' : 'Open password recovery',
+            onPressed: _sending ? () {} : _sendResetLink,
           ),
           const SizedBox(height: 22),
           const OrDivider(label: 'or'),

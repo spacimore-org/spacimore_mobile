@@ -80,9 +80,16 @@ class BusinessVendorBottomNavigation extends StatelessWidget {
 }
 
 class BusinessVendorStoreCard extends StatelessWidget {
-  const BusinessVendorStoreCard({required this.storeName, super.key});
+  const BusinessVendorStoreCard({
+    required this.storeName,
+    this.subtitle,
+    this.verified = false,
+    super.key,
+  });
 
   final String storeName;
+  final String? subtitle;
+  final bool verified;
 
   @override
   Widget build(BuildContext context) {
@@ -126,19 +133,25 @@ class BusinessVendorStoreCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.verified,
-                      color: AppColors.deepPurple,
-                      size: 18,
-                    ),
+                    if (verified) ...[
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.verified,
+                        color: AppColors.deepPurple,
+                        size: 18,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Store ID: #ST001245',
-                  style: TextStyle(color: AppColors.deepPurple, fontSize: 13),
-                ),
+                if (subtitle != null)
+                  Text(
+                    subtitle!,
+                    style: const TextStyle(
+                      color: AppColors.deepPurple,
+                      fontSize: 13,
+                    ),
+                  ),
               ],
             ),
           ),

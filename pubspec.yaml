@@ -1,7 +1,7 @@
 name: spacimore_mobile
 description: "A new Flutter project."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.14.0
@@ -10,8 +10,11 @@ dependencies:
   flutter:
     sdk: flutter
   google_fonts: ^9.0.0
+  http: ^1.7.0
+  image_picker: ^1.2.4
   material_ui: ^1.1.0
   supabase_flutter: ^2.18.5
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

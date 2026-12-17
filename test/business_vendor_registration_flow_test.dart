@@ -155,8 +155,8 @@ void main() {
     await _tap(tester, 'Continue');
 
     expect(find.text('Business Documents & Verification'), findsOneWidget);
-    expect(find.text('Business Registration Certificate'), findsOneWidget);
-    expect(find.text('Owner’s ID Card'), findsOneWidget);
+    expect(find.text('Business Registration Certificate *'), findsOneWidget);
+    expect(find.text('Owner’s ID Card *'), findsOneWidget);
     expect(find.text('Your information is secure'), findsOneWidget);
     expect(find.text('Step 7 of 12'), findsNothing);
     await _tap(tester, 'Continue');
@@ -311,7 +311,8 @@ Future<void> _tap(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
-  expect(tester.takeException(), isNull, reason: 'after tapping $label');
+  final exception = tester.takeException();
+  expect(exception, isNull, reason: 'after tapping $label');
 }
 
 Future<void> _tapVisible(WidgetTester tester, Finder finder) async {

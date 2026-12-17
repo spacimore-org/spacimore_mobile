@@ -1,15 +1,25 @@
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/backend/marketplace_repository.dart';
+import '../../../../core/backend/supabase_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 import '../models/business_vendor_product.dart';
 import 'business_vendor_components.dart';
 
 class BusinessVendorAddProductScreen extends StatefulWidget {
-  const BusinessVendorAddProductScreen({required this.storeName, super.key});
+  const BusinessVendorAddProductScreen({
+    required this.storeName,
+    this.product,
+    this.repository,
+    super.key,
+  });
 
   final String storeName;
+  final Map<String, dynamic>? product;
+  final MarketplaceRepository? repository;
 
   @override
   State<BusinessVendorAddProductScreen> createState() =>
@@ -18,22 +28,33 @@ class BusinessVendorAddProductScreen extends StatefulWidget {
 
 class _BusinessVendorAddProductScreenState
     extends State<BusinessVendorAddProductScreen> {
-  static const _categories = [
-    'Fashion & Clothing',
+  static const _previewCategories = [
+    'Fashion',
     'Electronics',
     'Home & Living',
     'Beauty & Personal Care',
-    'Food & Groceries',
+    'Groceries & Beverages',
     'Sports & Outdoors',
     'Other',
   ];
 
+  late final MarketplaceRepository _repository;
+  List<String> _categories = List.of(_previewCategories);
+  final Map<String, String> _categoryIds = {};
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
   final _stockController = TextEditingController();
   final _descriptionController = TextEditingController();
+  final _colorsController = TextEditingController();
+  final _sizesController = TextEditingController();
+  final _picker = ImagePicker();
+  final List<XFile> _newImages = [];
+  final Set<String> _removedImageIds = {};
+  List<Map<String, dynamic>> _existingImages = [];
   String _category = '';
+  String? _categoryError;
+  bool _saving = false;
 
   @override
   void dispose() {
@@ -41,19 +62,218 @@ class _BusinessVendorAddProductScreenState
     _priceController.dispose();
     _stockController.dispose();
     _descriptionController.dispose();
+    _colorsController.dispose();
+    _sizesController.dispose();
     super.dispose();
   }
 
-  void _addProduct() {
+  @override
+  void initState() {
+    super.initState();
+    _repository = widget.repository ?? MarketplaceRepository();
+    final product = widget.product;
+    if (product != null) {
+      _nameController.text = product['name'] as String? ?? '';
+      _priceController.text = ((product['price_kobo'] as num) / 100)
+          .toStringAsFixed(2);
+      _stockController.text = (product['stock_quantity'] as num)
+          .toInt()
+          .toString();
+      _descriptionController.text = product['description'] as String? ?? '';
+      _colorsController.text = _joinOptions(product['color_options']);
+      _sizesController.text = _joinOptions(product['size_options']);
+      final category = product['categories'];
+      _category = category is Map<String, dynamic>
+          ? category['name'] as String? ?? ''
+          : '';
+      if (_category.isNotEmpty && !_categories.contains(_category)) {
+        _categories.add(_category);
+      }
+      _existingImages =
+          (product['product_images'] as List? ?? const [])
+              .map((image) => Map<String, dynamic>.from(image as Map))
+              .toList()
+            ..sort(
+              (a, b) => (a['position'] as num).compareTo(b['position'] as num),
+            );
+    }
+    if (SupabaseConfig.isConfigured) _loadCategories();
+  }
+
+  bool get _editing => widget.product != null;
+
+  String _joinOptions(Object? options) =>
+      options is List ? options.whereType<String>().join(', ') : '';
+
+  List<String> _splitOptions(String value) => value
+      .split(',')
+      .map((option) => option.trim())
+      .where((option) => option.isNotEmpty)
+      .toSet()
+      .take(20)
+      .toList();
+
+  String? _validateOptions(String? value) {
+    final options = (value ?? '')
+        .split(',')
+        .map((option) => option.trim())
+        .where((option) => option.isNotEmpty)
+        .toSet();
+    return options.length > 20 ? 'Enter no more than 20 options.' : null;
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final categories = await _repository.getVendorCategories();
+      if (mounted) {
+        setState(() {
+          _categories = categories.map((item) => item['name']!).toList();
+          _categoryIds
+            ..clear()
+            ..addEntries(
+              categories.map((item) => MapEntry(item['name']!, item['id']!)),
+            );
+          final current = widget.product?['categories'];
+          if (current is Map<String, dynamic>) {
+            final name = current['name'] as String?;
+            if (name != null && !_categories.contains(name)) {
+              _categories.add(name);
+            }
+          }
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _categoryError = error.toString());
+    }
+  }
+
+  Future<void> _saveProduct({bool submitForReview = false}) async {
     if (!_formKey.currentState!.validate()) return;
+    if (SupabaseConfig.isConfigured) {
+      setState(() => _saving = true);
+      try {
+        late Map<String, dynamic> row;
+        if (_editing) {
+          await _repository.updateVendorProduct(
+            productId: widget.product!['id'] as String,
+            name: _nameController.text,
+            description: _descriptionController.text,
+            priceKobo: (double.parse(_priceController.text.trim()) * 100)
+                .round(),
+            stock: int.parse(_stockController.text.trim()),
+            categoryId:
+                _categoryIds[_category] ??
+                (widget.product!['category_id'] as String?),
+            colorOptions: _splitOptions(_colorsController.text),
+            sizeOptions: _splitOptions(_sizesController.text),
+            images: _newImages,
+            removeImageIds: _removedImageIds.toList(),
+            submitForReview: submitForReview,
+          );
+          row = await _repository.getVendorProduct(
+            widget.product!['id'] as String,
+          );
+        } else {
+          row = await _repository.createVendorProduct(
+            name: _nameController.text,
+            category: _category,
+            priceKobo: (double.parse(_priceController.text.trim()) * 100)
+                .round(),
+            stock: int.parse(_stockController.text.trim()),
+            description: _descriptionController.text,
+            images: _newImages,
+            colorOptions: _splitOptions(_colorsController.text),
+            sizeOptions: _splitOptions(_sizesController.text),
+            submitForReview: submitForReview,
+          );
+          if (_newImages.isNotEmpty) {
+            row = await _repository.getVendorProduct(row['id'] as String);
+          }
+        }
+        final category = row['categories'];
+        final productImages =
+            (row['product_images'] as List? ?? const [])
+                .whereType<Map>()
+                .where((image) => image['storage_path'] is String)
+                .toList()
+              ..sort(
+                (a, b) => ((a['position'] as num?) ?? 0).compareTo(
+                  (b['position'] as num?) ?? 0,
+                ),
+              );
+        if (!mounted) return;
+        Navigator.of(context).pop(
+          BusinessVendorProduct(
+            id: row['id'] as String,
+            name: row['name'] as String,
+            category: category is Map<String, dynamic>
+                ? category['name'] as String? ?? _category
+                : _category,
+            price: (row['price_kobo'] as num) / 100,
+            stock: (row['stock_quantity'] as num).toInt(),
+            persistedStatus: row['status'] == 'pending'
+                ? 'Pending review'
+                : row['status'] == 'live'
+                ? 'Active'
+                : row['status'] == 'rejected'
+                ? 'Rejected'
+                : 'Draft',
+            reviewNote: row['review_note'] as String?,
+            imageUrl: productImages.isEmpty
+                ? null
+                : _repository.productImageUrl(
+                    productImages.first['storage_path'] as String,
+                  ),
+          ),
+        );
+      } catch (error) {
+        if (mounted) {
+          showAppNotice(
+            context,
+            error.toString().replaceFirst('Bad state: ', ''),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _saving = false);
+      }
+      return;
+    }
     final product = BusinessVendorProduct(
+      id: widget.product?['id'] as String?,
       name: _nameController.text.trim(),
       category: _category,
       price: double.parse(_priceController.text.trim()),
       stock: int.parse(_stockController.text.trim()),
       description: _descriptionController.text.trim(),
+      persistedStatus: (submitForReview || widget.product?['status'] == 'live')
+          ? 'Pending review'
+          : 'Draft',
     );
     Navigator.of(context).pop(product);
+  }
+
+  Future<void> _pickImages() async {
+    final remaining =
+        3 -
+        (_existingImages.length - _removedImageIds.length + _newImages.length);
+    if (remaining <= 0) {
+      showAppNotice(context, 'A product can have at most 3 images.');
+      return;
+    }
+    try {
+      final images = await _picker.pickMultiImage(
+        limit: remaining,
+        imageQuality: 85,
+        maxWidth: 2000,
+        maxHeight: 2000,
+      );
+      if (!mounted || images.isEmpty) return;
+      setState(() => _newImages.addAll(images.take(remaining)));
+    } catch (error) {
+      if (mounted) {
+        showAppNotice(context, 'Images could not be selected: $error');
+      }
+    }
   }
 
   @override
@@ -68,20 +288,28 @@ class _BusinessVendorAddProductScreenState
             children: [
               BusinessVendorHeader(onBack: () => Navigator.of(context).pop()),
               const SizedBox(height: 16),
-              const BusinessVendorPageTitle(
-                title: 'Add New Product',
-                subtitle: 'List your product and reach more customers.',
+              BusinessVendorPageTitle(
+                title: _editing ? 'Edit Product' : 'Add New Product',
+                subtitle: _editing
+                    ? 'Update your listing details, options, and images.'
+                    : 'List your product and reach more customers.',
               ),
               const SizedBox(height: 18),
               _imageUploadPanel(context),
+              if (_categoryError != null)
+                Text('Could not load categories: $_categoryError'),
               const SizedBox(height: 16),
               _input(
                 controller: _nameController,
                 label: 'Product Name *',
                 hint: 'Enter product name',
                 icon: Icons.sell_outlined,
-                validator: (value) =>
-                    requiredFieldValidator(value, 'Enter a product name'),
+                validator: (value) {
+                  final name = value?.trim() ?? '';
+                  if (name.length < 2) return 'Enter at least 2 characters.';
+                  if (name.length > 160) return 'Product name is too long.';
+                  return null;
+                },
               ),
               const SizedBox(height: 14),
               _categoryField(),
@@ -100,7 +328,10 @@ class _BusinessVendorAddProductScreenState
                       ),
                       validator: (value) {
                         final price = double.tryParse(value ?? '');
-                        if (price == null || price <= 0) {
+                        if (price == null ||
+                            !price.isFinite ||
+                            price <= 0 ||
+                            price > 1000000000) {
                           return 'Enter a valid price';
                         }
                         return null;
@@ -117,7 +348,7 @@ class _BusinessVendorAddProductScreenState
                       keyboardType: TextInputType.number,
                       validator: (value) {
                         final stock = int.tryParse(value ?? '');
-                        if (stock == null || stock < 0) {
+                        if (stock == null || stock < 0 || stock > 999999) {
                           return 'Enter a valid quantity';
                         }
                         return null;
@@ -133,17 +364,46 @@ class _BusinessVendorAddProductScreenState
                 hint: 'Describe your product...',
                 icon: Icons.description_outlined,
                 maxLines: 4,
-                maxLength: 500,
+                maxLength: 5000,
                 validator: (value) => requiredFieldValidator(
                   value,
                   'Enter a product description',
+                ),
+              ),
+              const SizedBox(height: 14),
+              _input(
+                controller: _colorsController,
+                label: 'Colors (optional)',
+                hint: 'Black, White, Navy',
+                icon: Icons.palette_outlined,
+                validator: (value) => _validateOptions(value),
+                maxLength: 819,
+              ),
+              const SizedBox(height: 14),
+              _input(
+                controller: _sizesController,
+                label: 'Sizes (optional)',
+                hint: 'S, M, L, XL',
+                icon: Icons.straighten_outlined,
+                validator: (value) => _validateOptions(value),
+                maxLength: 819,
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 5),
+                child: Text(
+                  'Separate options with commas. All choices share this product’s price and stock.',
                 ),
               ),
               const SizedBox(height: 22),
               SizedBox(
                 height: 56,
                 child: FilledButton(
-                  onPressed: _addProduct,
+                  onPressed: _saving
+                      ? null
+                      : () => _saveProduct(
+                          submitForReview:
+                              _editing && widget.product!['status'] == 'live',
+                        ),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.onboardingPurple,
                     textStyle: const TextStyle(
@@ -154,9 +414,26 @@ class _BusinessVendorAddProductScreenState
                       borderRadius: BorderRadius.circular(28),
                     ),
                   ),
-                  child: const Text('Add Product'),
+                  child: Text(
+                    _saving
+                        ? 'Saving...'
+                        : _editing && widget.product!['status'] == 'live'
+                        ? 'Save and submit for review'
+                        : _editing
+                        ? 'Save changes'
+                        : 'Add Product',
+                  ),
                 ),
               ),
+              if (!(_editing && widget.product!['status'] == 'live')) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: _saving
+                      ? null
+                      : () => _saveProduct(submitForReview: true),
+                  child: Text(_saving ? 'Submitting...' : 'Submit for review'),
+                ),
+              ],
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
@@ -177,50 +454,127 @@ class _BusinessVendorAddProductScreenState
   }
 
   Widget _imageUploadPanel(BuildContext context) {
-    return InkWell(
-      onTap: () => showAppNotice(
-        context,
-        'Image upload is not connected in this prototype.',
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFBF8FF),
+        border: Border.all(color: AppColors.onboardingPurple, width: 1.5),
+        borderRadius: BorderRadius.circular(20),
       ),
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 142),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFBF8FF),
-          border: Border.all(
-            color: AppColors.onboardingPurple,
-            style: BorderStyle.solid,
-            width: 1.5,
+      child: Column(
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final image in _existingImages) _existingImageTile(image),
+              for (final image in _newImages) _newImageTile(image),
+            ],
           ),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: const Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.add_photo_alternate_outlined,
-              color: AppColors.deepPurple,
-              size: 48,
+          TextButton.icon(
+            onPressed: _pickImages,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: Text(
+              _existingImages.isEmpty && _newImages.isEmpty
+                  ? 'Choose product images'
+                  : 'Add or replace images',
             ),
-            SizedBox(height: 6),
-            Text(
-              'Upload Product Images',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            SizedBox(height: 3),
-            Text(
-              'Tap to upload or choose from gallery',
-              style: TextStyle(color: AppColors.deepPurple, fontSize: 13),
-            ),
-            Text(
-              '(Max 5 images, up to 5MB each)',
-              style: TextStyle(color: AppColors.deepPurple, fontSize: 12),
-            ),
-          ],
-        ),
+          ),
+          const Text(
+            'Up to 3 images. JPG, PNG or WebP; maximum 1.3 MB each.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.deepPurple, fontSize: 12),
+          ),
+        ],
       ),
     );
   }
+
+  Widget _existingImageTile(Map<String, dynamic> image) {
+    final path = image['storage_path'] as String;
+    return SizedBox(
+      width: 84,
+      height: 94,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Opacity(
+            opacity: _removedImageIds.contains(image['id']) ? 0.35 : 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                _repository.productImageUrl(path),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.topRight,
+            child: IconButton.filled(
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() {
+                final id = image['id'] as String;
+                if (_removedImageIds.contains(id)) {
+                  final kept =
+                      _existingImages.length -
+                      _removedImageIds.length +
+                      _newImages.length;
+                  if (kept >= 3) {
+                    showAppNotice(
+                      context,
+                      'A product can have at most 3 images.',
+                    );
+                    return;
+                  }
+                  _removedImageIds.remove(id);
+                } else {
+                  _removedImageIds.add(id);
+                }
+              }),
+              icon: Icon(
+                _removedImageIds.contains(image['id'])
+                    ? Icons.undo
+                    : Icons.close,
+                size: 16,
+              ),
+              tooltip: _removedImageIds.contains(image['id'])
+                  ? 'Keep image'
+                  : 'Remove image',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _newImageTile(XFile image) => SizedBox(
+    width: 84,
+    height: 94,
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        FutureBuilder<Uint8List>(
+          future: image.readAsBytes(),
+          builder: (context, snapshot) => snapshot.hasData
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(snapshot.data!, fit: BoxFit.cover),
+                )
+              : const Center(child: CircularProgressIndicator()),
+        ),
+        Align(
+          alignment: Alignment.topRight,
+          child: IconButton.filled(
+            visualDensity: VisualDensity.compact,
+            onPressed: () => setState(() => _newImages.remove(image)),
+            icon: const Icon(Icons.close, size: 16),
+            tooltip: 'Remove selected image',
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _input({
     required TextEditingController controller,

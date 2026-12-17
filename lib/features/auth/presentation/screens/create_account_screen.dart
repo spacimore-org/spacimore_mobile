@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/backend/supabase_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 import 'customer_registration_flow.dart';
@@ -81,6 +83,22 @@ class _CreateAccountRoleScreenState extends State<CreateAccountRoleScreen>
     super.dispose();
   }
 
+  Future<void> _openVendorRegistration() async {
+    try {
+      final opened = await launchUrl(
+        Uri.parse('${SupabaseConfig.apiBaseUrl}/signup?role=seller'),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        showAppNotice(context, 'Could not open vendor registration.');
+      }
+    } catch (error) {
+      if (mounted) {
+        showAppNotice(context, 'Could not open vendor registration: $error');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -142,20 +160,30 @@ class _CreateAccountRoleScreenState extends State<CreateAccountRoleScreen>
                                   MaterialPageRoute<void>(
                                     builder: (_) => VsScreen(
                                       onBack: () => Navigator.of(context).pop(),
-                                      onSelectIndividual: () =>
+                                      onSelectIndividual: () {
+                                        if (SupabaseConfig.isConfigured) {
+                                          _openVendorRegistration();
+                                        } else {
                                           Navigator.of(context).push(
                                             MaterialPageRoute<void>(
                                               builder: (_) =>
                                                   const IndividualVendorRegistrationFlow(),
                                             ),
-                                          ),
-                                      onSelectBusiness: () =>
+                                          );
+                                        }
+                                      },
+                                      onSelectBusiness: () {
+                                        if (SupabaseConfig.isConfigured) {
+                                          _openVendorRegistration();
+                                        } else {
                                           Navigator.of(context).push(
                                             MaterialPageRoute<void>(
                                               builder: (_) =>
                                                   const BusinessVendorRegistrationFlow(),
                                             ),
-                                          ),
+                                          );
+                                        }
+                                      },
                                     ),
                                   ),
                                 );

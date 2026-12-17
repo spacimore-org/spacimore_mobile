@@ -1,22 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/backend/marketplace_repository.dart';
+import '../../../../core/backend/supabase_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 import '../models/business_vendor_product.dart';
 import 'business_vendor_add_product_screen.dart';
 import 'business_vendor_components.dart';
+import 'customer_account_screens.dart';
+import 'vendor_analytics_screen.dart';
+import 'vendor_profile_screen.dart';
 
 class BusinessVendorProductManagementScreen extends StatefulWidget {
   const BusinessVendorProductManagementScreen({
     required this.storeName,
     required this.initialProducts,
     this.openAddProductOnStart = false,
+    this.repository,
     super.key,
   });
 
   final String storeName;
   final List<BusinessVendorProduct> initialProducts;
   final bool openAddProductOnStart;
+  final MarketplaceRepository? repository;
 
   @override
   State<BusinessVendorProductManagementScreen> createState() =>
@@ -26,19 +33,51 @@ class BusinessVendorProductManagementScreen extends StatefulWidget {
 class _BusinessVendorProductManagementScreenState
     extends State<BusinessVendorProductManagementScreen> {
   late final List<BusinessVendorProduct> _products;
+  late final MarketplaceRepository _repository;
   final _searchController = TextEditingController();
   int _selectedFilter = 0;
+
+  void _openAnalytics() {
+    if (!SupabaseConfig.isConfigured) {
+      showAppNotice(context, 'Connect your vendor account to view analytics.');
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VendorAnalyticsScreen(repository: _repository),
+      ),
+    );
+  }
+
+  void _openProfile() {
+    if (!SupabaseConfig.isConfigured) {
+      showAppNotice(
+        context,
+        'Connect your vendor account to edit your profile.',
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VendorProfileScreen(repository: _repository),
+      ),
+    );
+  }
 
   static const _filters = [
     'All Products',
     'Active',
-    'Inactive',
+    'Pending review',
+    'Draft',
+    'Rejected',
+    'Archived',
     'Out of Stock',
   ];
 
   @override
   void initState() {
     super.initState();
+    _repository = widget.repository ?? MarketplaceRepository();
     _products = List.of(widget.initialProducts);
     if (widget.openAddProductOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openAddProduct());
@@ -54,12 +93,157 @@ class _BusinessVendorProductManagementScreenState
   Future<void> _openAddProduct() async {
     final product = await Navigator.of(context).push<BusinessVendorProduct>(
       MaterialPageRoute<BusinessVendorProduct>(
-        builder: (_) =>
-            BusinessVendorAddProductScreen(storeName: widget.storeName),
+        builder: (_) => BusinessVendorAddProductScreen(
+          storeName: widget.storeName,
+          repository: _repository,
+        ),
       ),
     );
     if (!mounted || product == null) return;
     setState(() => _products.insert(0, product));
+  }
+
+  Future<void> _editProduct(BusinessVendorProduct product) async {
+    try {
+      final row = await _repository.getVendorProduct(product.id!);
+      if (!mounted) return;
+      final updated = await Navigator.of(context).push<BusinessVendorProduct>(
+        MaterialPageRoute<BusinessVendorProduct>(
+          builder: (_) => BusinessVendorAddProductScreen(
+            storeName: widget.storeName,
+            product: row,
+            repository: _repository,
+          ),
+        ),
+      );
+      if (!mounted || updated == null) return;
+      final index = _products.indexOf(product);
+      if (index >= 0) setState(() => _products[index] = updated);
+    } catch (error) {
+      if (mounted) showAppNotice(context, error.toString());
+    }
+  }
+
+  Future<void> _productActions(BusinessVendorProduct product) async {
+    final id = product.id;
+    if (id == null) {
+      showAppNotice(
+        context,
+        'Product actions require a connected vendor account.',
+      );
+      return;
+    }
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (['Active', 'Draft', 'Rejected'].contains(product.status))
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit product'),
+                onTap: () => Navigator.pop(context, 'edit'),
+              ),
+            if (product.status != 'Archived')
+              ListTile(
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: const Text('Update stock'),
+                onTap: () => Navigator.pop(context, 'stock'),
+              ),
+            if (product.status == 'Draft' || product.status == 'Rejected')
+              ListTile(
+                leading: const Icon(Icons.send_outlined),
+                title: const Text('Submit for review'),
+                onTap: () => Navigator.pop(context, 'submit'),
+              ),
+            if (product.status == 'Draft' || product.status == 'Rejected')
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: Colors.red),
+                title: const Text('Delete product'),
+                onTap: () => Navigator.pop(context, 'delete'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'edit') {
+      await _editProduct(product);
+      return;
+    }
+    if (action == 'delete') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Delete product?'),
+          content: const Text('This cannot be undone.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      try {
+        await _repository.deleteVendorProduct(id);
+        if (mounted) setState(() => _products.remove(product));
+      } catch (error) {
+        if (mounted) showAppNotice(context, error.toString());
+      }
+      return;
+    }
+    int? stock;
+    if (action == 'stock') {
+      stock = await _askForStock(product.stock);
+      if (!mounted || stock == null) return;
+    }
+    try {
+      if (action == 'stock') {
+        await _repository.updateVendorProductStock(id, stock!);
+      } else {
+        await _repository.submitVendorProduct(id);
+      }
+      if (!mounted) return;
+      final index = _products.indexOf(product);
+      if (index >= 0) {
+        setState(() {
+          _products[index] = BusinessVendorProduct(
+            id: product.id,
+            name: product.name,
+            category: product.category,
+            price: product.price,
+            stock: stock ?? product.stock,
+            description: product.description,
+            imageUrl: product.imageUrl,
+            isActive: product.isActive,
+            persistedStatus: action == 'submit'
+                ? 'Pending review'
+                : product.persistedStatus,
+            reviewNote: action == 'submit' ? null : product.reviewNote,
+          );
+        });
+      }
+      showAppNotice(
+        context,
+        action == 'submit' ? 'Submitted for review.' : 'Stock updated.',
+      );
+    } catch (error) {
+      if (mounted) showAppNotice(context, error.toString());
+    }
+  }
+
+  Future<int?> _askForStock(int initialStock) async {
+    return showDialog<int>(
+      context: context,
+      builder: (_) => _StockDialog(initialStock: initialStock),
+    );
   }
 
   List<BusinessVendorProduct> get _visibleProducts {
@@ -70,10 +254,9 @@ class _BusinessVendorProductManagementScreenState
           product.name.toLowerCase().contains(query) ||
           product.category.toLowerCase().contains(query);
       final matchesFilter = switch (_selectedFilter) {
-        1 => product.status == 'Active',
-        2 => product.status == 'Inactive',
-        3 => product.stock == 0,
-        _ => true,
+        0 => true,
+        6 => product.stock == 0,
+        _ => product.status == _filters[_selectedFilter],
       };
       return matchesQuery && matchesFilter;
     }).toList();
@@ -81,15 +264,6 @@ class _BusinessVendorProductManagementScreenState
 
   @override
   Widget build(BuildContext context) {
-    final activeCount = _products
-        .where((product) => product.status == 'Active')
-        .length;
-    final inactiveCount = _products
-        .where((product) => product.status == 'Inactive')
-        .length;
-    final outOfStockCount = _products
-        .where((product) => product.stock == 0)
-        .length;
     return Scaffold(
       backgroundColor: const Color(0xFFFCFBFF),
       body: SafeArea(
@@ -105,8 +279,11 @@ class _BusinessVendorProductManagementScreenState
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  onPressed: () =>
-                      showAppNotice(context, 'No new notifications.'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const CustomerNotificationsScreen(),
+                    ),
+                  ),
                   tooltip: 'Notifications',
                   icon: const Icon(
                     Icons.notifications_none_rounded,
@@ -164,11 +341,7 @@ class _BusinessVendorProductManagementScreenState
               ],
             ),
             const SizedBox(height: 18),
-            _filterSelector(
-              activeCount: activeCount,
-              inactiveCount: inactiveCount,
-              outOfStockCount: outOfStockCount,
-            ),
+            _filterSelector(),
             const SizedBox(height: 16),
             if (_visibleProducts.isEmpty)
               _emptyState()
@@ -178,10 +351,7 @@ class _BusinessVendorProductManagementScreenState
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _ProductCard(
                     product: product,
-                    onMore: () => showAppNotice(
-                      context,
-                      'Product actions are not connected in this prototype.',
-                    ),
+                    onMore: () => _productActions(product),
                   ),
                 ),
             const SizedBox(height: 6),
@@ -194,90 +364,32 @@ class _BusinessVendorProductManagementScreenState
         onSelect: (index) {
           if (index == 0) {
             Navigator.of(context).pop();
-          } else if (index != 1) {
-            showAppNotice(
-              context,
-              '${index == 2 ? 'Analytics' : 'Settings'} is coming soon.',
-            );
+          } else if (index == 2) {
+            _openAnalytics();
+          } else if (index == 3) {
+            _openProfile();
           }
         },
       ),
     );
   }
 
-  Widget _filterSelector({
-    required int activeCount,
-    required int inactiveCount,
-    required int outOfStockCount,
-  }) {
-    final counts = [
-      _products.length,
-      activeCount,
-      inactiveCount,
-      outOfStockCount,
-    ];
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.palePurple,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          for (var index = 0; index < _filters.length; index++)
-            Expanded(
-              child: InkWell(
-                onTap: () => setState(() => _selectedFilter = index),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  constraints: const BoxConstraints(minHeight: 72),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 2,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _selectedFilter == index
-                        ? AppColors.onboardingPurple
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        [
-                          Icons.grid_view_rounded,
-                          Icons.sell_outlined,
-                          Icons.pause_circle_outline_rounded,
-                          Icons.inventory_2_outlined,
-                        ][index],
-                        size: 20,
-                        color: _selectedFilter == index
-                            ? Colors.white
-                            : AppColors.deepPurple,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${_filters[index]}\n(${counts[index]})',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: _selectedFilter == index
-                              ? Colors.white
-                              : AppColors.deepPurple,
-                          fontSize: 10,
-                          height: 1.2,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+  Widget _filterSelector() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (var index = 0; index < _filters.length; index++)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(_filters[index]),
+              selected: _selectedFilter == index,
+              onSelected: (_) => setState(() => _selectedFilter = index),
             ),
-        ],
-      ),
-    );
-  }
+          ),
+      ],
+    ),
+  );
 
   Widget _emptyState() {
     return Padding(
@@ -308,6 +420,67 @@ class _BusinessVendorProductManagementScreenState
   }
 }
 
+class _StockDialog extends StatefulWidget {
+  const _StockDialog({required this.initialStock});
+
+  final int initialStock;
+
+  @override
+  State<_StockDialog> createState() => _StockDialogState();
+}
+
+class _StockDialogState extends State<_StockDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: '${widget.initialStock}');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Update stock'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Quantity'),
+          validator: (value) {
+            if (!RegExp(r'^\d{1,6}$').hasMatch(value ?? '')) {
+              return 'Enter a whole number from 0 to 999999.';
+            }
+            return null;
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(context, int.parse(_controller.text));
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
 class _ProductCard extends StatelessWidget {
   const _ProductCard({required this.product, required this.onMore});
 
@@ -333,13 +506,25 @@ class _ProductCard extends StatelessWidget {
               color: AppColors.palePurple,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(
-              product.category.toLowerCase().contains('electronic')
-                  ? Icons.watch_rounded
-                  : Icons.shopping_bag_outlined,
-              size: 38,
-              color: AppColors.deepPurple,
-            ),
+            child: product.imageUrl == null
+                ? Icon(
+                    product.category.toLowerCase().contains('electronic')
+                        ? Icons.watch_rounded
+                        : Icons.shopping_bag_outlined,
+                    size: 38,
+                    color: AppColors.deepPurple,
+                  )
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(13),
+                    child: Image.network(
+                      product.imageUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const Icon(
+                        Icons.broken_image_outlined,
+                        color: AppColors.deepPurple,
+                      ),
+                    ),
+                  ),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -366,12 +551,18 @@ class _ProductCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Stock: ${product.stock}  •  Sold: ${outOfStock ? 60 : 85}',
+                  product.id == null
+                      ? 'Stock: ${product.stock}  •  Sold: ${outOfStock ? 60 : 85}'
+                      : 'Stock: ${product.stock}',
                   style: const TextStyle(
                     color: AppColors.deepPurple,
                     fontSize: 12,
                   ),
                 ),
+                if (product.status == 'Rejected' &&
+                    product.reviewNote != null &&
+                    product.reviewNote!.isNotEmpty)
+                  Text('Review reason: ${product.reviewNote}'),
               ],
             ),
           ),

@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/backend/marketplace_repository.dart';
+import '../../../../core/backend/supabase_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 import '../../../auth/presentation/screens/auth_session_navigation.dart';
+import 'customer_account_screens.dart';
 
 class CustomerDashboardScreen extends StatefulWidget {
   const CustomerDashboardScreen({
@@ -20,16 +23,7 @@ class CustomerDashboardScreen extends StatefulWidget {
 }
 
 class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
-  static const _categories = [
-    _ProductCategory('All', Icons.grid_view_rounded),
-    _ProductCategory('Fashion', Icons.checkroom_outlined),
-    _ProductCategory('Electronics', Icons.headphones_outlined),
-    _ProductCategory('Home', Icons.chair_outlined),
-    _ProductCategory('Beauty', Icons.spa_outlined),
-    _ProductCategory('Groceries', Icons.local_grocery_store_outlined),
-  ];
-
-  static const _products = [
+  static const _sampleProducts = [
     _DemoProduct(
       id: 'headphones',
       name: 'Wireless headphones',
@@ -80,14 +74,88 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
     ),
   ];
 
+  final MarketplaceRepository _repository = MarketplaceRepository();
+  List<_DemoProduct> _products = _sampleProducts;
   final Map<String, int> _cart = {};
+  final Map<String, Map<String, String>> _cartOptions = {};
   final Set<String> _favorites = {};
   int _selectedTab = 0;
   String _selectedCategory = 'All';
   String _searchQuery = '';
+  String? _catalogError;
+  bool _catalogLoading = false;
+  late String _customerName;
+
+  List<_ProductCategory> get _categories {
+    final names = _products.map((product) => product.category).toSet().toList()
+      ..sort();
+    return [
+      const _ProductCategory('All', Icons.grid_view_rounded),
+      for (final name in names) _ProductCategory(name, _categoryIcon(name)),
+    ];
+  }
+
+  static IconData _categoryIcon(String name) {
+    final normalized = name.toLowerCase();
+    if (normalized.contains('fashion') || normalized.contains('clothing')) {
+      return Icons.checkroom_outlined;
+    }
+    if (normalized.contains('electronic') || normalized.contains('phone')) {
+      return Icons.headphones_outlined;
+    }
+    if (normalized.contains('home')) return Icons.chair_outlined;
+    if (normalized.contains('beauty')) return Icons.spa_outlined;
+    if (normalized.contains('grocer') || normalized.contains('food')) {
+      return Icons.local_grocery_store_outlined;
+    }
+    return Icons.category_outlined;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _customerName = widget.customerName;
+    if (SupabaseConfig.isConfigured) _loadLiveProducts();
+  }
+
+  Future<void> _loadLiveProducts() async {
+    setState(() {
+      _catalogLoading = true;
+      _catalogError = null;
+    });
+    try {
+      final liveProducts = await _repository.getLiveProducts();
+      if (!mounted) return;
+      setState(() {
+        _products = liveProducts
+            .map(
+              (product) => _DemoProduct(
+                id: product.id,
+                name: product.name,
+                category: product.category,
+                price: product.priceKobo / 100,
+                icon: _categoryIcon(product.category),
+                color: const Color(0xFFE9E2FC),
+                imageUrl: product.imageUrl,
+                colorOptions: product.colorOptions,
+                sizeOptions: product.sizeOptions,
+              ),
+            )
+            .toList();
+        _catalogLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _products = [];
+        _catalogLoading = false;
+        _catalogError = error.toString();
+      });
+    }
+  }
 
   String get _firstName {
-    final trimmed = widget.customerName.trim();
+    final trimmed = _customerName.trim();
     return trimmed.isEmpty ? 'there' : trimmed.split(' ').first;
   }
 
@@ -107,18 +175,43 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
   int get _cartCount =>
       _cart.values.fold(0, (total, quantity) => total + quantity);
 
-  int get _cartTotal {
+  double get _cartTotal {
     return _products.fold(
-      0,
+      0.0,
       (total, product) => total + (product.price * (_cart[product.id] ?? 0)),
     );
   }
 
-  void _addToCart(_DemoProduct product) {
-    setState(
-      () => _cart.update(product.id, (count) => count + 1, ifAbsent: () => 1),
-    );
+  Future<void> _addToCart(_DemoProduct product) async {
+    final options = await _selectProductOptions(product);
+    if (options == null || !mounted) return;
+    final selectedOptions = _cartOptions[product.id];
+    if (selectedOptions != null &&
+        (selectedOptions['color'] != options['color'] ||
+            selectedOptions['size'] != options['size'])) {
+      showAppNotice(
+        context,
+        'Remove this item from your cart before choosing different options.',
+      );
+      return;
+    }
+    setState(() {
+      _cart.update(product.id, (count) => count + 1, ifAbsent: () => 1);
+      _cartOptions[product.id] = options;
+    });
     showAppNotice(context, '${product.name} added to your cart.');
+  }
+
+  Future<Map<String, String>?> _selectProductOptions(
+    _DemoProduct product,
+  ) async {
+    if (product.colorOptions.isEmpty && product.sizeOptions.isEmpty) {
+      return const {};
+    }
+    return showDialog<Map<String, String>>(
+      context: context,
+      builder: (_) => _ProductOptionsDialog(product: product),
+    );
   }
 
   void _changeQuantity(_DemoProduct product, int amount) {
@@ -126,6 +219,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
       final quantity = (_cart[product.id] ?? 0) + amount;
       if (quantity <= 0) {
         _cart.remove(product.id);
+        _cartOptions.remove(product.id);
       } else {
         _cart[product.id] = quantity;
       }
@@ -224,14 +318,20 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           },
         ),
         const SizedBox(height: 12),
-        _productGrid(_visibleProducts),
+        if (_catalogLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (_catalogError != null)
+          Text('Products could not be loaded: $_catalogError')
+        else
+          _productGrid(_visibleProducts),
         const SizedBox(height: 18),
-        const Center(
-          child: Text(
-            'Sample products for preview',
-            style: TextStyle(color: AppColors.muted, fontSize: 12),
+        if (!SupabaseConfig.isConfigured)
+          const Center(
+            child: Text(
+              'Sample products for preview',
+              style: TextStyle(color: AppColors.muted, fontSize: 12),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -419,7 +519,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
         padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: Text(
-            'No sample products match your search.',
+            'No products match your search.',
             style: TextStyle(color: AppColors.muted),
           ),
         ),
@@ -553,7 +653,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           children: [
             const Expanded(
               child: Text(
-                'Estimated total',
+                'Items subtotal',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ),
@@ -565,10 +665,33 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
         ),
         const SizedBox(height: 18),
         FilledButton(
-          onPressed: () => showAppNotice(
-            context,
-            'Checkout will be available when payments are connected.',
-          ),
+          onPressed: () async {
+            final paid = await Navigator.of(context).push<bool>(
+              MaterialPageRoute<bool>(
+                builder: (_) => CheckoutScreen(
+                  items: _cart.entries
+                      .map(
+                        (entry) => CheckoutItem(
+                          productId: entry.key,
+                          name: _products
+                              .firstWhere((product) => product.id == entry.key)
+                              .name,
+                          color: _cartOptions[entry.key]?['color'],
+                          size: _cartOptions[entry.key]?['size'],
+                          quantity: entry.value,
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+            );
+            if (mounted && paid == true) {
+              setState(() {
+                _cart.clear();
+                _cartOptions.clear();
+              });
+            }
+          },
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.deepPurple,
             minimumSize: const Size.fromHeight(50),
@@ -578,7 +701,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
         const SizedBox(height: 12),
         const Center(
           child: Text(
-            'Sample cart only — checkout is not connected.',
+            'Delivery fees, final prices and stock are verified at checkout.',
             style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
         ),
@@ -596,9 +719,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           radius: 42,
           backgroundColor: AppColors.palePurple,
           child: Text(
-            widget.customerName.isEmpty
-                ? 'C'
-                : widget.customerName[0].toUpperCase(),
+            _customerName.isEmpty ? 'C' : _customerName[0].toUpperCase(),
             style: const TextStyle(
               color: AppColors.deepPurple,
               fontSize: 32,
@@ -608,7 +729,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          widget.customerName.isEmpty ? 'Customer' : widget.customerName,
+          _customerName.isEmpty ? 'Customer' : _customerName,
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
         ),
@@ -625,12 +746,35 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: const Text(
-            'Your account profile is shared with SpaciMore web. Orders and delivery addresses are not connected yet.',
+            'Your account profile is shared with SpaciMore web.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.deepPurple, fontSize: 13),
           ),
         ),
         const SizedBox(height: 18),
+        if (SupabaseConfig.isConfigured)
+          Card(
+            color: Colors.white,
+            elevation: 0,
+            child: ListTile(
+              leading: const Icon(
+                Icons.edit_outlined,
+                color: AppColors.deepPurple,
+              ),
+              title: const Text('Edit profile'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () async {
+                final name = await Navigator.of(context).push<String>(
+                  MaterialPageRoute<String>(
+                    builder: (_) => const CustomerProfileScreen(),
+                  ),
+                );
+                if (mounted && name != null) {
+                  setState(() => _customerName = name);
+                }
+              },
+            ),
+          ),
         for (final item in const [
           (Icons.receipt_long_outlined, 'My orders'),
           (Icons.location_on_outlined, 'Delivery addresses'),
@@ -644,12 +788,39 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
               leading: Icon(item.$1, color: AppColors.deepPurple),
               title: Text(item.$2),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => showAppNotice(
-                context,
-                '${item.$2} will be available when customer accounts are connected.',
+              onTap: () {
+                if (item.$2 == 'My orders') {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const CustomerOrdersScreen(),
+                    ),
+                  );
+                } else {
+                  showAppNotice(
+                    context,
+                    '${item.$2} is not available on the SpaciMore web account yet.',
+                  );
+                }
+              },
+            ),
+          ),
+        Card(
+          color: Colors.white,
+          elevation: 0,
+          child: ListTile(
+            leading: const Icon(
+              Icons.notifications_outlined,
+              color: AppColors.deepPurple,
+            ),
+            title: const Text('Notifications'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const CustomerNotificationsScreen(),
               ),
             ),
           ),
+        ),
         Card(
           color: Colors.white,
           elevation: 0,
@@ -679,14 +850,20 @@ class _DemoProduct {
     required this.price,
     required this.icon,
     required this.color,
+    this.imageUrl,
+    this.colorOptions = const [],
+    this.sizeOptions = const [],
   });
 
   final String id;
   final String name;
   final String category;
-  final int price;
+  final num price;
   final IconData icon;
   final Color color;
+  final String? imageUrl;
+  final List<String> colorOptions;
+  final List<String> sizeOptions;
 }
 
 class _ProductCard extends StatelessWidget {
@@ -726,11 +903,21 @@ class _ProductCard extends StatelessWidget {
               children: [
                 ColoredBox(
                   color: product.color,
-                  child: Icon(
-                    product.icon,
-                    color: AppColors.deepPurple,
-                    size: 54,
-                  ),
+                  child: product.imageUrl == null
+                      ? Icon(
+                          product.icon,
+                          color: AppColors.deepPurple,
+                          size: 54,
+                        )
+                      : Image.network(
+                          product.imageUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Icon(
+                            product.icon,
+                            color: AppColors.deepPurple,
+                            size: 54,
+                          ),
+                        ),
                 ),
                 Positioned(
                   top: 4,
@@ -931,6 +1118,84 @@ class _CartNavigationIcon extends StatelessWidget {
   }
 }
 
-String _formatPrice(int price) {
-  return '₦${price.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')}';
+class _ProductOptionsDialog extends StatefulWidget {
+  const _ProductOptionsDialog({required this.product});
+
+  final _DemoProduct product;
+
+  @override
+  State<_ProductOptionsDialog> createState() => _ProductOptionsDialogState();
+}
+
+class _ProductOptionsDialogState extends State<_ProductOptionsDialog> {
+  String? _color;
+  String? _size;
+
+  void _finishSelection() {
+    final options = <String, String>{};
+    final color = _color;
+    final size = _size;
+    if (color != null) options['color'] = color;
+    if (size != null) options['size'] = size;
+    Navigator.of(context).pop(options);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canAdd =
+        (widget.product.colorOptions.isEmpty || _color != null) &&
+        (widget.product.sizeOptions.isEmpty || _size != null);
+    return AlertDialog(
+      title: Text(widget.product.name),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.product.colorOptions.isNotEmpty)
+            DropdownButtonFormField<String>(
+              initialValue: _color,
+              decoration: const InputDecoration(labelText: 'Color'),
+              items: widget.product.colorOptions
+                  .map(
+                    (option) =>
+                        DropdownMenuItem(value: option, child: Text(option)),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => _color = value),
+            ),
+          if (widget.product.sizeOptions.isNotEmpty)
+            DropdownButtonFormField<String>(
+              initialValue: _size,
+              decoration: const InputDecoration(labelText: 'Size'),
+              items: widget.product.sizeOptions
+                  .map(
+                    (option) =>
+                        DropdownMenuItem(value: option, child: Text(option)),
+                  )
+                  .toList(),
+              onChanged: (value) => setState(() => _size = value),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: canAdd ? _finishSelection : null,
+          child: const Text('Add to cart'),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatPrice(num price) {
+  final parts = price.toStringAsFixed(2).split('.');
+  final grouped = parts.first.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ',',
+  );
+  final decimal = parts.last == '00' ? '' : '.${parts.last}';
+  return '₦$grouped$decimal';
 }

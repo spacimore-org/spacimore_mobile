@@ -1210,11 +1210,13 @@ class _BusinessVendorRegistrationStepState
                   size: 19,
                 ),
                 const SizedBox(width: 9),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: AppColors.deepPurple,
-                    fontSize: 13,
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      color: AppColors.deepPurple,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],

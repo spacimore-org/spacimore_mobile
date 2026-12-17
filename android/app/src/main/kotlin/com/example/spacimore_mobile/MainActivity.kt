@@ -1,4 +1,4 @@
-package com.example.spacimore_mobile
+package org.spacimore.mobile
 
 import io.flutter.embedding.android.FlutterActivity
 

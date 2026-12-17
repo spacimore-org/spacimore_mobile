@@ -24,7 +24,7 @@ The app uses `supabase_flutter`. To initialize it, provide the Supabase project
 URL and a client-side publishable key when launching the app:
 
 ```shell
-flutter run --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key>
+flutter run --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key> --dart-define=SPACIMORE_API_URL=https://<your-web-domain>
 ```
 
 These values are compiled into the client and are not secrets. Never use a
@@ -36,9 +36,50 @@ Use the same Supabase project as SpaciMore web. Marketplace customer signup
 creates a Supabase Auth user with the shared `account_type: customer` and
 `account_role: buyer` metadata, verifies the email with Supabase OTP, and saves
 the profile fields in Auth user metadata. Customer and vendor sign-ins use the
-same email/password credentials as the web app. Vendor registration and vendor
-dashboard data still need the existing web onboarding/API workflow; the mobile
-vendor registration screens remain a prototype.
+same email/password credentials as the web app. Marketplace products, customer
+orders and notifications, and approved vendor products and orders use the same
+Supabase project as the web app. Mobile checkout calls the web
+`/api/mobile/checkout` route, which validates the signed-in buyer and creates
+the order and Paystack transaction server-side. Deploy that route with the
+web app's existing Supabase and Paystack server configuration.
+After paying, return to the app and check payment status from checkout or My
+orders. Payment confirmation is verified server-side and does not rely on a
+web-browser login. Configure Paystack's webhook as a second confirmation path.
+
+Vendor application/onboarding and verification document uploads use the
+existing web workflow, opened in the browser from the mobile app; after signup,
+return to the app and sign in. The unconfigured preview uses prototype screens.
+Approved vendors can create and edit products, manage up to three JPG/PNG/WebP
+images (1.3 MB each), update stock, and submit listings for review. Editing a
+live listing hides it until the updated version is approved, matching the web
+workflow. Vendor product data, order details, profiles, and notifications use
+the shared Supabase project.
+
+The vendor dashboard includes seller metrics, grouped order details, unread
+notification counts, seven-day sales analytics, and the editable store and
+business contact fields permitted by the web profile workflow. Approval details
+and submitted documents remain read-only. Support opens an email to
+support@spacimore.com. Merchant Studio and subscriptions open the web app in an
+external browser and may require a separate browser sign-in. Password reset
+links return to the shared web account recovery flow.
+Customers can edit their first and last names in the app; the web account reads
+the same profile metadata. Email and phone changes are not yet supported here.
+
+## Android release builds
+
+The Android application ID is `org.spacimore.mobile`. Release builds can be
+created with:
+
+```shell
+flutter build apk --release --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key> --dart-define=SPACIMORE_API_URL=https://<your-web-domain>
+flutter build appbundle --release --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key> --dart-define=SPACIMORE_API_URL=https://<your-web-domain>
+```
+
+Without a local `android/key.properties`, Gradle uses the debug signing key so
+developers can build and install release variants locally. Before distributing
+on Google Play, create a private upload keystore and local
+`android/key.properties` with `storeFile`, `storePassword`, `keyAlias`, and
+`keyPassword`; do not commit either file.
 
 ## Project structure
 
