@@ -20,17 +20,24 @@ Rebuild and reinstall the app to see launcher icon or app name changes.
 
 ## Supabase
 
-The app uses `supabase_flutter`. To initialize it, provide the Supabase project
-URL and a client-side publishable key when launching the app:
+The app uses `supabase_flutter`. From PowerShell in this repository, the local
+runner reads only `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the neighboring
+`spacimore_web\.env.local` file, generates an ignored local Dart-defines file,
+and launches Flutter:
 
 ```shell
-flutter run --dart-define=SUPABASE_URL=https://<project-ref>.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=<publishable-key> --dart-define=SPACIMORE_API_URL=https://<your-web-domain>
+.\tool\run.ps1
 ```
 
-These values are compiled into the client and are not secrets. Never use a
-service-role key in the app. Database access must be protected by Supabase Row
-Level Security policies. If neither value is provided, the app continues to run
-without initializing Supabase; providing only one is a startup error.
+You can also select **SpaciMore Mobile (Supabase configured)** in VS Code's
+Run and Debug panel. A plain `flutter run` command does not inherit Dart defines
+from an earlier build; use the local runner or the VS Code launch configuration.
+These client-side values are compiled into the app and are not secrets. Never
+use a service-role key in the app. Database access must be protected by
+Supabase Row Level Security policies. If neither value is provided, the app
+continues to run without initializing Supabase; providing only one is a startup
+error.
 
 Use the same Supabase project as SpaciMore web. Marketplace customer signup
 creates a Supabase Auth user with the shared `account_type: customer` and

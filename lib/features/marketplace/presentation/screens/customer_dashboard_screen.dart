@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/backend/marketplace_repository.dart';
@@ -6,6 +8,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/widgets/auth_components.dart';
 import '../../../auth/presentation/screens/auth_session_navigation.dart';
 import 'customer_account_screens.dart';
+import 'customer_home_sections.dart';
 
 class CustomerDashboardScreen extends StatefulWidget {
   const CustomerDashboardScreen({
@@ -23,6 +26,32 @@ class CustomerDashboardScreen extends StatefulWidget {
 }
 
 class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
+  static const _deliveryCities = [
+    'Abuja',
+    'Abeokuta',
+    'Akure',
+    'Asaba',
+    'Benin City',
+    'Calabar',
+    'Enugu',
+    'Ibadan',
+    'Ilorin',
+    'Jos',
+    'Kaduna',
+    'Kano',
+    'Lagos',
+    'Maiduguri',
+    'Makurdi',
+    'Minna',
+    'Onitsha',
+    'Owerri',
+    'Port Harcourt',
+    'Sokoto',
+    'Uyo',
+    'Warri',
+    'Yola',
+  ];
+
   static const _sampleProducts = [
     _DemoProduct(
       id: 'headphones',
@@ -85,6 +114,9 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
   String? _catalogError;
   bool _catalogLoading = false;
   late String _customerName;
+  int _activeHeroSlide = 0;
+  String? _deliveryCity;
+  Timer? _heroTimer;
 
   List<_ProductCategory> get _categories {
     final names = _products.map((product) => product.category).toSet().toList()
@@ -116,6 +148,18 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
     super.initState();
     _customerName = widget.customerName;
     if (SupabaseConfig.isConfigured) _loadLiveProducts();
+    _heroTimer = Timer.periodic(const Duration(milliseconds: 6500), (_) {
+      if (!mounted) return;
+      setState(() {
+        _activeHeroSlide = (_activeHeroSlide + 1) % _homeHeroSlides.length;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _heroTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadLiveProducts() async {
@@ -152,11 +196,6 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
         _catalogError = error.toString();
       });
     }
-  }
-
-  String get _firstName {
-    final trimmed = _customerName.trim();
-    return trimmed.isEmpty ? 'there' : trimmed.split(' ').first;
   }
 
   List<_DemoProduct> get _visibleProducts {
@@ -243,7 +282,13 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedTab,
-        onDestinationSelected: (index) => setState(() => _selectedTab = index),
+        onDestinationSelected: (index) {
+          if (index == 1) {
+            _openHubsSheet();
+          } else {
+            setState(() => _selectedTab = index);
+          }
+        },
         backgroundColor: Colors.white,
         indicatorColor: AppColors.palePurple,
         destinations: [
@@ -255,7 +300,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           const NavigationDestination(
             icon: Icon(Icons.grid_view_outlined),
             selectedIcon: Icon(Icons.grid_view_rounded),
-            label: 'Categories',
+            label: 'Hubs',
           ),
           NavigationDestination(
             icon: _CartNavigationIcon(count: _cartCount),
@@ -277,54 +322,47 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
 
   Widget _homePage() {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
       children: [
-        _brandHeader(),
-        const SizedBox(height: 18),
-        Text(
-          'Hello, $_firstName 👋',
-          style: const TextStyle(
-            color: Color(0xFF22202A),
-            fontSize: 23,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 3),
-        const Text(
-          'Find something you’ll love today',
-          style: TextStyle(color: AppColors.muted, fontSize: 14),
-        ),
-        const SizedBox(height: 18),
+        _homeHeader(),
+        const SizedBox(height: 16),
         _searchField(),
+        const SizedBox(height: 16),
+        _heroCarousel(),
         const SizedBox(height: 18),
-        _promoBanner(),
-        const SizedBox(height: 24),
-        _sectionTitle(
-          'Shop by category',
-          action: 'See all',
-          onAction: () => setState(() => _selectedTab = 1),
+        const _HomeSectionHeading(
+          eyebrow: 'START HERE',
+          title: 'What would you like to do?',
+          centered: true,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
+        _shortcutRow(),
+        const SizedBox(height: 14),
+        _curatedProductsHeading(),
+        const SizedBox(height: 10),
         _categoryChips(),
-        const SizedBox(height: 24),
-        _sectionTitle(
-          'Popular picks',
-          action: 'View all',
-          onAction: () {
-            setState(() {
-              _selectedCategory = 'All';
-              _searchQuery = '';
-            });
-          },
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         if (_catalogLoading)
           const Center(child: CircularProgressIndicator())
         else if (_catalogError != null)
           Text('Products could not be loaded: $_catalogError')
         else
           _productGrid(_visibleProducts),
-        const SizedBox(height: 18),
+        const SizedBox(height: 28),
+        CustomerHomeSections(
+          query: _searchQuery,
+          onBrowseProducts: () => setState(() {
+            _selectedCategory = 'All';
+            _searchQuery = '';
+            _selectedTab = 1;
+          }),
+          onOpenOrders: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const CustomerOrdersScreen(),
+            ),
+          ),
+          onOpenAccount: () => setState(() => _selectedTab = 3),
+        ),
         if (!SupabaseConfig.isConfigured)
           const Center(
             child: Text(
@@ -333,6 +371,505 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _homeHeader() {
+    return Column(
+      children: [
+        Row(
+          children: [
+            const Expanded(child: SpacimoreBrand()),
+            IconButton(
+              onPressed: () => setState(() => _selectedTab = 2),
+              tooltip: 'Open cart',
+              icon: _CartNavigationIcon(count: _cartCount, size: 25),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.palePurple,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(
+                Icons.location_on_outlined,
+                color: AppColors.deepPurple,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _chooseDeliveryCity,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Deliver to',
+                        style: TextStyle(color: AppColors.muted, fontSize: 11),
+                      ),
+                      Text(
+                        _deliveryCity ?? 'Select your city',
+                        style: TextStyle(
+                          color: Color(0xFF4F4268),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: _chooseDeliveryCity,
+              tooltip: 'Choose delivery location',
+              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _chooseDeliveryCity() async {
+    final selectedCity = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Choose your delivery city',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: _deliveryCities.length,
+                  itemBuilder: (context, index) {
+                    final city = _deliveryCities[index];
+                    return ListTile(
+                      leading: const Icon(
+                        Icons.location_on_outlined,
+                        color: AppColors.deepPurple,
+                      ),
+                      title: Text(city),
+                      trailing: city == _deliveryCity
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: AppColors.deepPurple,
+                            )
+                          : null,
+                      onTap: () => Navigator.of(sheetContext).pop(city),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (mounted && selectedCity != null) {
+      setState(() => _deliveryCity = selectedCity);
+    }
+  }
+
+  Widget _heroCarousel() {
+    final slide = _homeHeroSlides[_activeHeroSlide];
+    return GestureDetector(
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity;
+        if (velocity == null || velocity.abs() < 150) return;
+        setState(() {
+          _activeHeroSlide =
+              (_activeHeroSlide + (velocity < 0 ? 1 : -1)) %
+              _homeHeroSlides.length;
+          if (_activeHeroSlide < 0) _activeHeroSlide += _homeHeroSlides.length;
+        });
+      },
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 300),
+        child: Column(
+          key: ValueKey(slide.kicker),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(slide.icon, size: 17, color: AppColors.onboardingPurple),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    slide.kicker,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text.rich(
+              TextSpan(
+                style: const TextStyle(
+                  color: Color(0xFF303030),
+                  fontSize: 34,
+                  height: 1.08,
+                  fontWeight: FontWeight.w600,
+                ),
+                children: [
+                  TextSpan(text: '${slide.title}\n'),
+                  TextSpan(
+                    text: slide.highlight,
+                    style: const TextStyle(
+                      color: AppColors.onboardingPurple,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              slide.description,
+              style: const TextStyle(
+                color: Color(0xFF777777),
+                fontSize: 15,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                if (slide.primaryAction != null) ...[
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () =>
+                          _openHomeDestination(slide.primaryAction!),
+                      child: Text(slide.primaryAction!),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () =>
+                        _openHomeDestination(slide.secondaryAction),
+                    child: Text(slide.secondaryAction),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final benefitWidth = (constraints.maxWidth - 8) / 2;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 10,
+                  children: [
+                    for (final benefit in const [
+                      (Icons.verified_outlined, 'Verified Sellers'),
+                      (Icons.location_on_outlined, 'Local Fulfilment'),
+                      (Icons.card_giftcard_outlined, 'Rewards on every order'),
+                      (Icons.lock_outline_rounded, 'Secure Payments'),
+                    ])
+                      SizedBox(
+                        width: benefitWidth,
+                        child: Row(
+                          children: [
+                            Icon(
+                              benefit.$1,
+                              color: AppColors.onboardingPurple,
+                              size: 15,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                benefit.$2,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.deepPurple,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: AspectRatio(
+                aspectRatio: 1.28,
+                child: Image.asset(
+                  slide.image,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const ColoredBox(
+                    color: AppColors.palePurple,
+                    child: Icon(
+                      Icons.storefront_outlined,
+                      color: AppColors.deepPurple,
+                      size: 72,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var index = 0; index < _homeHeroSlides.length; index++)
+                  GestureDetector(
+                    onTap: () => setState(() => _activeHeroSlide = index),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: index == _activeHeroSlide ? 23 : 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: index == _activeHeroSlide
+                            ? AppColors.deepPurple
+                            : AppColors.palePurple,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _shortcutRow() {
+    return SizedBox(
+      height: 198,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: _homeShortcuts.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, index) {
+          final shortcut = _homeShortcuts[index];
+          return SizedBox(
+            width: 150,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _openHomeDestination(shortcut.title),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border.all(color: const Color(0xFFE5E7E9)),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x0A000000),
+                      blurRadius: 8,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Image.asset(
+                        shortcut.image,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 9,
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            shortcut.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF303030),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            shortcut.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _curatedProductsHeading() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        const Expanded(
+          child: _HomeSectionHeading(
+            eyebrow: 'CURATED FOR YOU',
+            title: 'Popular Near you',
+          ),
+        ),
+        TextButton(
+          onPressed: () => setState(() {
+            _selectedCategory = 'All';
+            _searchQuery = '';
+            _selectedTab = 1;
+          }),
+          child: const Text('See all products'),
+        ),
+      ],
+    );
+  }
+
+  void _openHomeDestination(String destination) {
+    if (destination.toLowerCase().contains('shop')) {
+      setState(() {
+        _selectedCategory = 'All';
+        _searchQuery = '';
+        _selectedTab = 1;
+      });
+      return;
+    }
+    showAppNotice(context, '$destination is coming to the mobile app soon.');
+  }
+
+  void _openHubsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Explore hubs',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 14),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final tileWidth = (constraints.maxWidth - 8) / 2;
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final hub in const [
+                        (Icons.storefront_outlined, 'Marketplace'),
+                        (Icons.handyman_outlined, 'Artisans'),
+                        (Icons.restaurant_outlined, 'Order Food'),
+                        (Icons.warehouse_outlined, 'Find Storage'),
+                        (Icons.people_outline_rounded, 'Agents'),
+                        (Icons.card_giftcard_outlined, 'Earn Rewards'),
+                      ])
+                        SizedBox(
+                          width: tileWidth,
+                          height: 58,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              if (hub.$2 == 'Marketplace') {
+                                setState(() => _selectedTab = 1);
+                              } else {
+                                showAppNotice(
+                                  context,
+                                  '${hub.$2} is coming to the mobile app soon.',
+                                );
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: const Color(0xFFE8E8E8),
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    hub.$1,
+                                    color: AppColors.deepPurple,
+                                    size: 20,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      hub.$2,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -381,103 +918,22 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
   }
 
   Widget _searchField() {
-    return TextField(
-      onChanged: (value) => setState(() => _searchQuery = value),
-      decoration: InputDecoration(
-        hintText: 'Search products and brands',
-        prefixIcon: const Icon(Icons.search_rounded),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-      ),
-    );
-  }
-
-  Widget _promoBanner() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF7E4CE3), Color(0xFFA27BEF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'A little joy, delivered',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                const Text(
-                  'Explore fresh finds for everyday living.',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.tonal(
-                  onPressed: () => setState(() {
-                    _selectedCategory = 'All';
-                    _selectedTab = 0;
-                  }),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.deepPurple,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                  ),
-                  child: const Text('Explore now'),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Icon(
-            Icons.local_mall_rounded,
-            color: Color(0xFFD8C9FB),
-            size: 76,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionTitle(String title, {String? action, VoidCallback? onAction}) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: Color(0xFF24212B),
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
+    return SizedBox(
+      height: 46,
+      child: TextField(
+        onChanged: (value) => setState(() => _searchQuery = value),
+        decoration: InputDecoration(
+          hintText: 'Search products, services and storage',
+          prefixIcon: const Icon(Icons.search_rounded),
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
           ),
         ),
-        if (action != null)
-          TextButton(
-            onPressed: onAction,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.deepPurple,
-              padding: EdgeInsets.zero,
-              minimumSize: const Size(40, 36),
-            ),
-            child: Text(action),
-          ),
-      ],
+      ),
     );
   }
 
@@ -493,20 +949,18 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
           final selected = category.name == _selectedCategory;
           return ChoiceChip(
             label: Text(category.name),
-            avatar: Icon(category.icon, size: 17),
             selected: selected,
             onSelected: (_) => setState(() {
               _selectedCategory = category.name;
             }),
-            selectedColor: AppColors.palePurple,
-            side: BorderSide(
-              color: selected ? AppColors.onboardingPurple : Colors.transparent,
-            ),
+            selectedColor: AppColors.deepPurple,
+            side: BorderSide.none,
             labelStyle: TextStyle(
-              color: selected ? AppColors.deepPurple : const Color(0xFF55515C),
+              color: selected ? Colors.white : const Color(0xFF333333),
               fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              fontSize: 12,
             ),
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFFE2E2E2),
           );
         },
       ),
@@ -519,7 +973,7 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
         padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(
           child: Text(
-            'No products match your search.',
+            'No nearby products match this selection yet.',
             style: TextStyle(color: AppColors.muted),
           ),
         ),
@@ -828,6 +1282,183 @@ class _CustomerDashboardScreenState extends State<CustomerDashboardScreen> {
             leading: const Icon(Icons.logout, color: AppColors.deepPurple),
             title: const Text('Sign out'),
             onTap: () => signOutToWelcome(context),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+const _homeHeroSlides = <_HomeHeroSlide>[
+  _HomeHeroSlide(
+    kicker: 'One Marketplace, Every Opportunity',
+    title: 'Buy, sell and grow',
+    highlight: 'together.',
+    description: 'Discover trusted products and services, store goods nearby, and earn from every connection you make.',
+    primaryAction: 'Shop Now',
+    secondaryAction: 'Be a Vendor',
+    image: 'assets/images/home-hero-shopping.webp',
+    icon: Icons.storefront_outlined,
+  ),
+  _HomeHeroSlide(
+    kicker: 'Local Skills, Trusted Professionals',
+    title: 'Book a service',
+    highlight: 'near you.',
+    description: 'Find reliable artisans for repairs, installations and everyday jobs, or offer the skills you already have.',
+    primaryAction: 'Book a Service',
+    secondaryAction: 'Be an Artisan',
+    image: 'assets/images/home-hero-construction.webp',
+    icon: Icons.handyman_outlined,
+  ),
+  _HomeHeroSlide(
+    kicker: 'Space When and Where You Need It',
+    title: 'Rent storage',
+    highlight: 'or earn from space.',
+    description: 'Find secure nearby storage for your goods, or list available space and turn unused rooms into income.',
+    primaryAction: 'Find Storage',
+    secondaryAction: 'List Your Space',
+    image: 'assets/images/home-hero-storage.webp',
+    icon: Icons.warehouse_outlined,
+  ),
+  _HomeHeroSlide(
+    kicker: 'Connect People, Properties and Opportunity',
+    title: 'Become a trusted',
+    highlight: 'agent.',
+    description: 'Help people find landlords, properties and vehicle dealers while earning on every successful connection.',
+    secondaryAction: 'Become an Agent',
+    image: 'assets/images/home-hero-agent.webp',
+    icon: Icons.people_outline_rounded,
+  ),
+  _HomeHeroSlide(
+    kicker: 'Share More, Earn Everywhere',
+    title: 'Grow with',
+    highlight: 'affiliate marketing.',
+    description: 'Recommend products and services you trust, share your unique links and earn rewards from every conversion.',
+    primaryAction: 'Start Sharing',
+    secondaryAction: 'Become an Affiliate',
+    image: 'assets/images/home-hero-affiliate.webp',
+    icon: Icons.link_rounded,
+  ),
+  _HomeHeroSlide(
+    kicker: 'Every Order Counts',
+    title: 'Earn rewards',
+    highlight: 'and vouchers.',
+    description: 'Shop, refer and complete everyday activities to unlock vouchers, rewards and more value from SpaciMore.',
+    primaryAction: 'Explore Rewards',
+    secondaryAction: 'Get Started',
+    image: 'assets/images/home-hero-rewards.webp',
+    icon: Icons.card_giftcard_outlined,
+  ),
+];
+
+const _homeShortcuts = <_HomeShortcut>[
+  _HomeShortcut(
+    title: 'Shop',
+    subtitle: 'Great local products',
+    image: 'assets/images/home-hero-shopping.webp',
+  ),
+  _HomeShortcut(
+    title: 'Book A Pro',
+    subtitle: 'Trusted local artisans',
+    image: 'assets/images/home-hero-construction.webp',
+  ),
+  _HomeShortcut(
+    title: 'Order Food',
+    subtitle: 'Restaurants across Nigeria',
+    image: 'assets/images/home-hero-shopping.webp',
+  ),
+  _HomeShortcut(
+    title: 'Find Storage',
+    subtitle: 'Space when you need it',
+    image: 'assets/images/home-hero-storage.webp',
+  ),
+  _HomeShortcut(
+    title: 'Agents',
+    subtitle: 'Products and inspections',
+    image: 'assets/images/home-hero-agent.webp',
+  ),
+  _HomeShortcut(
+    title: 'Earn Rewards',
+    subtitle: 'Share & get paid',
+    image: 'assets/images/home-hero-affiliate.webp',
+  ),
+  _HomeShortcut(
+    title: 'Spacekoins',
+    subtitle: 'Vouchers and coins',
+    image: 'assets/images/home-hero-rewards.webp',
+  ),
+];
+
+class _HomeHeroSlide {
+  const _HomeHeroSlide({
+    required this.kicker,
+    required this.title,
+    required this.highlight,
+    required this.description,
+    required this.secondaryAction,
+    required this.image,
+    required this.icon,
+    this.primaryAction,
+  });
+
+  final String kicker;
+  final String title;
+  final String highlight;
+  final String description;
+  final String? primaryAction;
+  final String secondaryAction;
+  final String image;
+  final IconData icon;
+}
+
+class _HomeShortcut {
+  const _HomeShortcut({
+    required this.title,
+    required this.subtitle,
+    required this.image,
+  });
+
+  final String title;
+  final String subtitle;
+  final String image;
+}
+
+class _HomeSectionHeading extends StatelessWidget {
+  const _HomeSectionHeading({
+    required this.eyebrow,
+    required this.title,
+    this.centered = false,
+  });
+
+  final String eyebrow;
+  final String title;
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          eyebrow,
+          textAlign: centered ? TextAlign.center : TextAlign.start,
+          style: const TextStyle(
+            color: Color(0xFF7147D9),
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.1,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          title,
+          textAlign: centered ? TextAlign.center : TextAlign.start,
+          style: const TextStyle(
+            color: Color(0xFF454545),
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

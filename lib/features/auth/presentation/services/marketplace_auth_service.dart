@@ -4,6 +4,29 @@ import '../../../../core/backend/supabase_config.dart';
 import '../models/customer_registration_data.dart';
 
 class MarketplaceAuthService {
+  static String userFacingError(Object error) {
+    if (error is AuthException) {
+      switch (error.code) {
+        case 'invalid_credentials':
+        case 'user_not_found':
+          return "We couldn't sign you in. Check your email and password. If you deleted this account, sign up again.";
+        case 'email_not_confirmed':
+          return 'Please verify your email before signing in. Check your inbox or request a new verification email from SpaciMore.';
+        case 'user_banned':
+          return 'This account is currently unavailable. Contact SpaciMore support for help.';
+      }
+      if (error is AuthRetryableFetchException) {
+        return 'Could not connect to SpaciMore. Check your internet connection and try again.';
+      }
+      return 'Sign-in is temporarily unavailable. Please try again.';
+    }
+
+    if (error is StateError) {
+      return error.message.toString();
+    }
+    return 'Something went wrong while signing in. Please try again.';
+  }
+
   SupabaseClient get _client {
     if (!SupabaseConfig.isConfigured) {
       throw StateError(

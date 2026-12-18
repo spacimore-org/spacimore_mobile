@@ -55,12 +55,25 @@ void main() {
     expect(find.text('Taylor Customer'), findsOneWidget);
     await _tap(tester, 'Go to Dashboard');
 
-    expect(find.text('Hello, Taylor 👋'), findsOneWidget);
-    expect(find.text('Popular picks'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    expect(find.text('What would you like to do?'), findsOneWidget);
+    expect(find.text('Popular Near you'), findsOneWidget);
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.tap(find.text('Hubs').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Explore hubs'), findsOneWidget);
+    await tester.tap(find.text('Marketplace').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Explore categories'), findsOneWidget);
+    await tester.tap(find.text('Home').last);
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
     await tester.pumpAndSettle();
     final addButton = find.text('Add').first;
+    await tester.ensureVisible(addButton);
+    await tester.pumpAndSettle();
     await tester.tap(addButton);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cart').last);

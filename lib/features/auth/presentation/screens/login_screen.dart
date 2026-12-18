@@ -70,7 +70,9 @@ class _LoginScreenState extends State<LoginScreen> {
         (route) => false,
       );
     } catch (error) {
-      if (mounted) showAppNotice(context, error.toString());
+      if (mounted) {
+        showAppNotice(context, MarketplaceAuthService.userFacingError(error));
+      }
     } finally {
       if (mounted) setState(() => _isSigningIn = false);
     }
