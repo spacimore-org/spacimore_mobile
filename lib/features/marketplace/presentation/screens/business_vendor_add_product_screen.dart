@@ -48,6 +48,10 @@ class _BusinessVendorAddProductScreenState
   final _descriptionController = TextEditingController();
   final _colorsController = TextEditingController();
   final _sizesController = TextEditingController();
+  final _unitWeightController = TextEditingController();
+  final _unitLengthController = TextEditingController();
+  final _unitWidthController = TextEditingController();
+  final _unitHeightController = TextEditingController();
   final _picker = ImagePicker();
   final List<XFile> _newImages = [];
   final Set<String> _removedImageIds = {};
@@ -64,6 +68,10 @@ class _BusinessVendorAddProductScreenState
     _descriptionController.dispose();
     _colorsController.dispose();
     _sizesController.dispose();
+    _unitWeightController.dispose();
+    _unitLengthController.dispose();
+    _unitWidthController.dispose();
+    _unitHeightController.dispose();
     super.dispose();
   }
 
@@ -82,6 +90,10 @@ class _BusinessVendorAddProductScreenState
       _descriptionController.text = product['description'] as String? ?? '';
       _colorsController.text = _joinOptions(product['color_options']);
       _sizesController.text = _joinOptions(product['size_options']);
+      _unitWeightController.text = _measurementText(product['unit_weight_kg']);
+      _unitLengthController.text = _measurementText(product['unit_length_cm']);
+      _unitWidthController.text = _measurementText(product['unit_width_cm']);
+      _unitHeightController.text = _measurementText(product['unit_height_cm']);
       final category = product['categories'];
       _category = category is Map<String, dynamic>
           ? category['name'] as String? ?? ''
@@ -105,6 +117,33 @@ class _BusinessVendorAddProductScreenState
   String _joinOptions(Object? options) =>
       options is List ? options.whereType<String>().join(', ') : '';
 
+  String _measurementText(Object? value) =>
+      value is num ? value.toString() : '';
+
+  String? _validateShippingMeasurements(String? _) {
+    final values = [
+      _unitWeightController.text.trim(),
+      _unitLengthController.text.trim(),
+      _unitWidthController.text.trim(),
+      _unitHeightController.text.trim(),
+    ];
+    if (values.every((value) => value.isEmpty)) return null;
+    if (values.any((value) => value.isEmpty)) {
+      return 'Enter weight and all dimensions, or leave all blank.';
+    }
+    for (final value in values) {
+      final measurement = double.tryParse(value);
+      if (measurement == null ||
+          !measurement.isFinite ||
+          measurement <= 0 ||
+          measurement > 100000 ||
+          (value.contains('.') && value.split('.').last.length > 3)) {
+        return 'Use positive measurements with at most 3 decimal places.';
+      }
+    }
+    return null;
+  }
+
   List<String> _splitOptions(String value) => value
       .split(',')
       .map((option) => option.trim())
@@ -112,6 +151,9 @@ class _BusinessVendorAddProductScreenState
       .toSet()
       .take(20)
       .toList();
+
+  double? _optionalMeasurement(String value) =>
+      value.trim().isEmpty ? null : double.parse(value.trim());
 
   String? _validateOptions(String? value) {
     final options = (value ?? '')
@@ -166,6 +208,10 @@ class _BusinessVendorAddProductScreenState
                 (widget.product!['category_id'] as String?),
             colorOptions: _splitOptions(_colorsController.text),
             sizeOptions: _splitOptions(_sizesController.text),
+            unitWeightKg: _optionalMeasurement(_unitWeightController.text),
+            unitLengthCm: _optionalMeasurement(_unitLengthController.text),
+            unitWidthCm: _optionalMeasurement(_unitWidthController.text),
+            unitHeightCm: _optionalMeasurement(_unitHeightController.text),
             images: _newImages,
             removeImageIds: _removedImageIds.toList(),
             submitForReview: submitForReview,
@@ -184,6 +230,10 @@ class _BusinessVendorAddProductScreenState
             images: _newImages,
             colorOptions: _splitOptions(_colorsController.text),
             sizeOptions: _splitOptions(_sizesController.text),
+            unitWeightKg: _optionalMeasurement(_unitWeightController.text),
+            unitLengthCm: _optionalMeasurement(_unitLengthController.text),
+            unitWidthCm: _optionalMeasurement(_unitWidthController.text),
+            unitHeightCm: _optionalMeasurement(_unitHeightController.text),
             submitForReview: submitForReview,
           );
           if (_newImages.isNotEmpty) {
@@ -369,6 +419,69 @@ class _BusinessVendorAddProductScreenState
                   value,
                   'Enter a product description',
                 ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Shipping measurements (optional)',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Enter the packed unit weight and dimensions. Shipbubble booking requires all four values.',
+                style: TextStyle(color: AppColors.muted),
+              ),
+              const SizedBox(height: 10),
+              _input(
+                controller: _unitWeightController,
+                label: 'Unit weight (kg)',
+                hint: 'e.g. 0.5',
+                icon: Icons.scale_outlined,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                validator: _validateShippingMeasurements,
+              ),
+              const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _input(
+                      controller: _unitLengthController,
+                      label: 'Unit length (cm)',
+                      hint: 'e.g. 20',
+                      icon: Icons.straighten_outlined,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateShippingMeasurements,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _input(
+                      controller: _unitWidthController,
+                      label: 'Unit width (cm)',
+                      hint: 'e.g. 15',
+                      icon: Icons.straighten_outlined,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: _validateShippingMeasurements,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _input(
+                controller: _unitHeightController,
+                label: 'Unit height (cm)',
+                hint: 'e.g. 5',
+                icon: Icons.straighten_outlined,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                validator: _validateShippingMeasurements,
               ),
               const SizedBox(height: 14),
               _input(

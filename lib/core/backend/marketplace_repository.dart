@@ -305,7 +305,7 @@ class MarketplaceRepository {
     final rows = await _client
         .from('products')
         .select(
-          'id,name,description,price_kobo,stock_quantity,status,review_note,category_id,color_options,size_options,categories(name),product_images(id,storage_path,position)',
+          'id,name,description,price_kobo,stock_quantity,status,review_note,category_id,color_options,size_options,unit_weight_kg,unit_length_cm,unit_width_cm,unit_height_cm,categories(name),product_images(id,storage_path,position)',
         )
         .eq('vendor_id', user.id)
         .order('created_at', ascending: false);
@@ -334,7 +334,7 @@ class MarketplaceRepository {
     final product = await _client
         .from('products')
         .select(
-          'id,name,description,price_kobo,stock_quantity,status,review_note,category_id,color_options,size_options,categories(name),product_images(id,storage_path,position)',
+          'id,name,description,price_kobo,stock_quantity,status,review_note,category_id,color_options,size_options,unit_weight_kg,unit_length_cm,unit_width_cm,unit_height_cm,categories(name),product_images(id,storage_path,position)',
         )
         .eq('id', productId)
         .eq('vendor_id', user.id)
@@ -393,6 +393,10 @@ class MarketplaceRepository {
     required List<XFile> images,
     List<String> colorOptions = const [],
     List<String> sizeOptions = const [],
+    double? unitWeightKg,
+    double? unitLengthCm,
+    double? unitWidthCm,
+    double? unitHeightCm,
     bool submitForReview = false,
   }) async {
     final user = _client.auth.currentUser;
@@ -417,6 +421,10 @@ class MarketplaceRepository {
           'stock_quantity': stock,
           'color_options': colorOptions,
           'size_options': sizeOptions,
+          'unit_weight_kg': unitWeightKg,
+          'unit_length_cm': unitLengthCm,
+          'unit_width_cm': unitWidthCm,
+          'unit_height_cm': unitHeightCm,
           'status': submitForReview ? 'pending' : 'draft',
         })
         .select('id,name,price_kobo,stock_quantity,status,categories(name)')
@@ -442,6 +450,10 @@ class MarketplaceRepository {
     required String? categoryId,
     required List<String> colorOptions,
     required List<String> sizeOptions,
+    double? unitWeightKg,
+    double? unitLengthCm,
+    double? unitWidthCm,
+    double? unitHeightCm,
     required List<XFile> images,
     required List<String> removeImageIds,
     required bool submitForReview,
@@ -477,6 +489,10 @@ class MarketplaceRepository {
           'stock_quantity': stock,
           'color_options': colorOptions,
           'size_options': sizeOptions,
+          'unit_weight_kg': unitWeightKg,
+          'unit_length_cm': unitLengthCm,
+          'unit_width_cm': unitWidthCm,
+          'unit_height_cm': unitHeightCm,
           'status': status == 'live' || submitForReview ? 'pending' : 'draft',
           'review_note': null,
           'reviewed_by': null,

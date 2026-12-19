@@ -532,6 +532,18 @@ class _CustomerOrderDetailsScreenState
     _tracking = _repository.getCustomerOrderTracking(widget.orderId);
   }
 
+  Future<void> _openShipmentTracking(String value) async {
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      _showNotice(context, 'This tracking link is invalid.');
+      return;
+    }
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      _showNotice(context, 'Could not open the tracking link.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -585,8 +597,23 @@ class _CustomerOrderDetailsScreenState
                   leading: const Icon(Icons.local_shipping_outlined),
                   title: Text(_label(shipment['status'])),
                   subtitle: Text(
-                    'Tracking number: ${shipment['tracking_number'] ?? 'Pending'}',
+                    [
+                      'SpaciMore reference: ${shipment['tracking_number'] ?? 'Pending'}',
+                      if (shipment['delivery_partner_name'] is String)
+                        shipment['delivery_partner_name'] as String,
+                      if (shipment['carrier_tracking_number'] is String)
+                        'Carrier tracking: ${shipment['carrier_tracking_number']}',
+                    ].join(' · '),
                   ),
+                  trailing: shipment['tracking_url'] is String
+                      ? IconButton(
+                          tooltip: 'Open tracking link',
+                          onPressed: () => _openShipmentTracking(
+                            shipment['tracking_url'] as String,
+                          ),
+                          icon: const Icon(Icons.open_in_new),
+                        )
+                      : null,
                 ),
             ],
           );

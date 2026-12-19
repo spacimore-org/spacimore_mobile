@@ -123,7 +123,18 @@ void main() {
     await tester.ensureVisible(name);
     await tester.enterText(name, 'Updated product');
     final save = find.text('Save and submit for review');
-    await tester.ensureVisible(save);
+    final formList = find.descendant(
+      of: find.byType(Form).last,
+      matching: find.byType(ListView),
+    ).first;
+    await tester.scrollUntilVisible(
+      save,
+      300,
+      scrollable: find.descendant(
+        of: formList,
+        matching: find.byType(Scrollable),
+      ).first,
+    );
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(find.text('Updated product'), findsOneWidget);
